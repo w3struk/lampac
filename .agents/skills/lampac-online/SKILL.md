@@ -3,7 +3,7 @@ name: lampac-online
 description: >-
   Adds and fixes Lampac VOD providers and the Online core. Use for /online.js,
   /lite routes, BaseOnlineController, and Modules/OnlineRUS, OnlinePaid,
-  OnlineENG, OnlineUKR, OnlineGEO, OnlineAnime, or OnlinePacks.
+  OnlineENG, OnlineUKR, OnlineGEO, or OnlineAnime.
 ---
 
 # Lampac Online

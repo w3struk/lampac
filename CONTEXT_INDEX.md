@@ -63,8 +63,8 @@ Config layers, in order:
 | VOD | `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, `OnlineAnime` | One provider = one csproj |
 | Adult | `Modules/Adult/*`, `SISI/`, `Modules/NextHUB` | YAML catalogs in NextHUB |
 | Clients | `Modules/LampaWeb`, `ForkPlayerXML`, `MsxNative`, `LampacApk`, `Catalog`, `Kit`, `ExternalBind`, `PidTor`, `Potok` | Lampa widgets, `/fxml` |
-| Sync | `Modules/Sync/{Sync,SyncEvents,Storage,TimeCode}`, `WatchTogether`, `SeriesNotify` | `/bookmark`, `/timecode` |
-| Community | `Modules/Community/{OidcAuth,QRAuth,TelegramAuth,TelegramAuthBot}`, `Tg-notify.bot` | |
+| Sync | `Modules/Sync/{Sync,SyncEvents,Storage,TimeCode}`, `WatchTogether` | `/bookmark`, `/timecode` |
+| Community | `Modules/Community/{Telegram,OidcAuth}` | QR login by device UID, bot, notifications |
 | Other | `JacRed`, `Music` | `/api/v2.0` indexers; `/music` |
 
 **Empty on disk, not the real code:** top-level `Modules/CubProxy`, `Modules/TmdbProxy`, `Modules/TimeCode`. Real projects are `Modules/Proxy/CubProxy`, `Modules/Proxy/TmdbProxy`, `Modules/Sync/TimeCode`. `Modules/OnlinePacks/*` are empty stubs and are not in `NextGen.slnx`.
@@ -138,8 +138,8 @@ Agent filenames match the interaction matrix in `AGENTS.md` exactly. Skill direc
 | `lampac-media` | `Modules/Proxy`, Transcoding, GStreamer, TorrServer, DLNA, Tracks | `lampac-media` |
 | `lampac-jacred` | `Modules/JacRed` | `lampac-jacred` |
 | `lampac-music` | `Modules/Music` | `lampac-music` |
-| `lampac-sync` | `Modules/Sync`, WatchTogether, SeriesNotify, TimeCode | `lampac-sync` |
-| `lampac-community` | `Modules/Community`, `Modules/Tg-notify.bot` | `lampac-community` |
+| `lampac-sync` | `Modules/Sync`, WatchTogether, TimeCode | `lampac-sync` |
+| `lampac-community` | `Modules/Community` | `lampac-community` |
 | `lampac-admin` | AdminPanel, DatabaseEditor, WebLog, Telemetry, LogUserRequest-Lite | `lampac-admin` |
 | `lampac-clients` | LampaWeb, ForkPlayerXML, MsxNative, LampacApk, Catalog, Kit, ExternalBind, PidTor, Potok | `lampac-clients` |
 | `lampac-deploy` | install, Docker, charts, ansible, `config/`, release and Pages workflows | `lampac-deploy` |
@@ -263,7 +263,7 @@ There is no `knowledge/`, `fixtures/`, or OpenAPI document. `docs/AGENTS.md` say
 | Cub | `CoreInit` `cub` (`api_key`, `domain`/`mirror`; module init key `cub`) | `Modules/Proxy/CubProxy/`; ForkPlayer `CubController` talks to Cub's TMDB mirror |
 | TMDB | Same Cub key; module key `tmdb`; Lampa plugin `tmdbProxy` | `Modules/Proxy/TmdbProxy/` → `api.themoviedb.org`, `image.tmdb.org` |
 | Alloha | `init.conf` section `Alloha` (`token`, `secret_token`, hosts) | `Modules/OnlinePaid/Alloha/` (`ModInit` default hosts, Bearer `/movies/*`). JacRed also calls `api.alloha.tv` |
-| Kinopoisk | Not a global CoreInit section. `kinopoisk_id` on `/lite/*`. Optional `SeriesNotify.kp_api_key` | `Modules/SeriesNotify` → `kinopoiskapiunofficial.tech` |
+| Kinopoisk | Not a global CoreInit section. `kinopoisk_id` on `/lite/*`. Optional `Telegram.notify.kp_api_key` | `Modules/Community/Telegram` → `kinopoiskapiunofficial.tech` |
 | JacRed | Jackett-style tracker conf | `Modules/JacRed`, routes under `/api/v2.0` |
 | OIDC / Telegram | Operator IdP + bot token in init | `Modules/Community/*`, `api.telegram.org` |
 | Music | Provider creds in init | Spotify, Apple Music, SoundCloud, Yandex via `Modules/Music` |

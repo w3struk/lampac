@@ -121,7 +121,7 @@ identity_providers:
 | Параметр | По умолчанию | Описание |
 | --- | --- | --- |
 | `enable` | `false` | Включает модуль (при `overrideDeny: true` автоматически активирует `accsdb.enable`). |
-| `overrideDeny` | `true` | Автоматически устанавливает экран входа в `plugins/override/deny.js` (с бэкапом старого файла в `deny.js.before-oidc`). |
+| `overrideDeny` | `true` | Автоматически устанавливает экран входа в `plugins/override/deny.js` (с бэкапом старого файла в `deny.js.before-oidc`). При `enable && overrideDeny` файл принадлежит OidcAuth: экран входа Telegram (`Modules/Community/Telegram`) его не перезаписывает, а пишет строку в лог. |
 | `name` | `"OIDC"` | Отображаемое имя провайдера на кнопках и экране подтверждения. |
 | `authority` | `""` | Issuer / базовый URL OIDC-провайдера (без `/.well-known/openid-configuration`). |
 | `publicUrl` | `""` | Внешний URL Lampac для `redirect_uri` и ссылок в QR. Если пусто — берётся из текущего запроса. |

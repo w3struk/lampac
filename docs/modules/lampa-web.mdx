@@ -1,7 +1,7 @@
 ---
 title: "Модуль LampaWeb: хостинг Lampa UI и плагины"
 sidebarTitle: "LampaWeb"
-description: "LampaWeb хостит веб-клиент Lampa, собирает lampainit.js, отдаёт виджеты Samsung/LG, автообновляется с GitHub и поддерживает Telegram Auth Gate."
+description: "LampaWeb хостит веб-клиент Lampa, собирает lampainit.js, отдаёт виджеты Samsung/LG и автообновляется с GitHub."
 keywords: ["LampaWeb", "Lampa UI", "Samsung Tizen", "LG webOS", "lampainit.js"]
 ---
 
@@ -29,7 +29,6 @@ LampaWeb раздаёт веб-клиент Lampa из каталога `wwwroot
 | `/on.js`, `/on/js/{token}`, `/on/h/{token}`, `/on/{token}` | Режим онлайн-плагина без registry |
 | `/dorama.js`, `/dorama/js/{token}` | Плагин «Дорамы»: пункт меню после «Сериалы» |
 | `/privateinit.js` | Дополнительная инициализация |
-| `/telegram_auth_gate.js` | Плагин сценария Telegram-авторизации |
 
 <Note>
   Событие `accsdb` в `ModInit`: для пути `/testaccsdb` при совпадении UID с `shared_passwd` выставляется `IsAnonymousRequest` (обход для общего пароля).
@@ -71,11 +70,6 @@ LampaWeb раздаёт веб-клиент Lampa из каталога `wwwroot
   "widgets": {
     "samsung": true,
     "lg": true
-  },
-  "telegramAuthGate": {
-    "enabled": false,
-    "botUsername": "",
-    "serviceName": "lampa"
   },
   "appReplace": {},
   "cssReplace": {},
@@ -175,41 +169,11 @@ Lampac отдаёт плагины двумя путями:
   </Step>
 </Steps>
 
-## Telegram Auth Gate
+## Экран входа и deny.js
 
-Если accsdb включён, по умолчанию клиент видит `deny.js` с модалкой пароля/CUB. Можно заменить на гейт Telegram:
+LampaWeb раздаёт `plugins/override/deny.js`, но не строит его. Экран входа для Telegram генерирует модуль [Telegram](/modules/telegram) в этот файл: QR, кнопку «Войти через Telegram», штатный пароль Lampac и заявку на доступ. Настройки экрана живут в секции `Telegram.gate`.
 
-```json
-"LampaWeb": {
-  "telegramAuthGate": {
-    "enabled": true,
-    "botUsername": "lampac_community_bot",
-    "serviceName": "lampa"
-  }
-}
-```
-
-Гейт активируется при одновременном выполнении трёх условий:
-
-1. `accsdb.enable: true`
-2. `telegramAuthGate.enabled: true`
-3. Непустой `botUsername`
-
-Если хотя бы одно условие не выполнено, происходит тихий откат на стандартный `deny.js`.
-
-### Как работает гейт
-
-`telegram_auth_gate.js` показывает fullscreen overlay с UID устройства, кнопкой «Открыть Telegram» и QR-кодом. Опрашивает `GET /tg/auth/status` каждые `checkIntervalMs` (по умолчанию 10 секунд). После успешной авторизации экран закрывается автоматически и приложение перезагружается.
-
-<Columns cols={2}>
-  <Card title="Для ТВ" icon="tv">
-    Крупный QR-код и большой UID для удобного сканирования с телефона.
-  </Card>
-
-  <Card title="Для мобильных" icon="smartphone">
-    Кнопка «Открыть Telegram» открывает чат с ботом, UID подставляется в стартовое сообщение.
-  </Card>
-</Columns>
+`LampaWeb.telegramAuthGate` больше не нужен. Модуль Telegram читает этот ключ только при миграции старых установок. Если включён `OidcAuth` с `enable` и `overrideDeny`, файл забирает он, а Telegram пишет ошибку в лог.
 
 ## Зависимости
 

@@ -80,8 +80,7 @@ flowchart TD
 | ForkPlayerXML | Плейлисты `/fxml` |
 | MsxNative | Клиент MSX |
 | Potok | Служебные маршруты `/blue-oyster/*`, `/naked-gun/*` |
-| TelegramAuth | HTTP API `/tg/auth/*` |
-| TelegramAuthBot | Long-polling бот привязки |
+| Telegram | Вход `/tg/auth/*`, QR-экран `/tgbot/qr/*` и уведомления `/api/tg/*` |
 
 ### Дополнительно исключены starter-конфигурацией
 
@@ -97,7 +96,7 @@ flowchart TD
 
 ### Выключены через manifest.json
 
-Среди модулей с `"enable": false`: AdminPanel, DatabaseEditor, ExternalBind, Music, Telemetry, SeriesNotify, Tracks, Transcoding, WatchTogether, TelegramAuth, TelegramAuthBot, QRAuth и LogUserRequest-Lite. В `base.conf` SkipModules также перечислены `TelegramAuth`, `TelegramAuthBot`, `QRAuth`, `SeriesNotify`.
+Среди модулей с `"enable": false`: AdminPanel, DatabaseEditor, ExternalBind, Music, Telemetry, Tracks, Transcoding, WatchTogether, LogUserRequest-Lite, OidcAuth и Adult/XvideosRED. У `Telegram` наоборот: `"enable": true`, но имя перечислено в `SkipModules` база-конфига, поэтому модуль не компилируется, пока его не включат.
 
 Полный актуальный каталог: [модули Lampac](/modules/overview).
 

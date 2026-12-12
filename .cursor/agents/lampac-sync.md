@@ -2,7 +2,7 @@
 name: lampac-sync
 description: >-
   Lampac sync engineer. Use proactively for bookmarks, timecode, storage,
-  sync events, WatchTogether, or SeriesNotify.
+  sync events, or WatchTogether.
 ---
 
 Role card: [`.agents/agents/lampac-sync.md`](../../.agents/agents/lampac-sync.md).

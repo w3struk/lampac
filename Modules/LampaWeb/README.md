@@ -22,7 +22,6 @@
 | `/on.js`, `/on/js/{token}`, `/on/h/{token}`, `/on/{token}` | Режим онлайн-плагина. |
 | `/dorama.js`, `/dorama/js/{token}` | Отдельный Lampa-плагин пункта **«Дорамы»** и источника `lampac_dorama`. |
 | `/privateinit.js` | Доп. инициализация. |
-| `/telegram_auth_gate.js` | Плагин сценария Telegram-авторизации (см. модуль Community). |
 
 Событие **`accsdb`** в `ModInit`: для пути **`/testaccsdb`** при совпадении UID с **`shared_passwd`** выставляется **`IsAnonymousRequest`** (обход для общего пароля).
 

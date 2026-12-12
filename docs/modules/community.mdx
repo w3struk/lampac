@@ -1,71 +1,36 @@
 ---
-title: "Community: авторизация через Telegram и OIDC в Lampac"
+title: "Community: модули входа через внешний провайдер"
 sidebarTitle: "Community"
-description: "Обзор модулей TelegramAuth, TelegramAuthBot, QRAuth и OidcAuth: вход в Lampac через Telegram или OpenID Connect вместо пароля."
-keywords: ["TelegramAuth", "TelegramAuthBot", "QRAuth", "OidcAuth", "OIDC", "Lampac Telegram", "accsdb"]
+description: "Каталог Modules/Community: Telegram — QR-вход, бот и уведомления о сериях; OidcAuth — вход через OpenID Connect."
+keywords: ["Community", "Telegram", "OidcAuth", "OIDC", "QR-вход", "accsdb"]
 ---
 
-Папка `Modules/Community/` содержит модули входа в Lampac через Telegram и OpenID Connect (OIDC). Есть три независимых варианта: связка TelegramAuth + TelegramAuthBot, самостоятельный модуль QRAuth и модуль OidcAuth.
+В каталоге `Modules/Community` лежат два независимых модуля входа в Lampac через внешний провайдер. У каждого свой `manifest.json` и своя секция конфигурации, включаются они отдельно. Оба работают поверх стандартного `accsdb` и корневого `users.json` и привязывают вход к существующему UID устройства (`lampac_unic_id`), поэтому история просмотра, закладки и timecode при смене способа входа не сбрасываются.
 
-## TelegramAuth и TelegramAuthBot
+## Модули
 
-Связка из двух подмодулей. Вместе они заменяют стандартную модалку пароля/CUB на полноэкранный Telegram-гейт.
-
-<Note>
-  Оба модуля по умолчанию находятся в `BaseModule.SkipModules` и имеют `"enable": false` в `manifest.json`.
-</Note>
-
-<Columns cols={2}>
-  <Card title="TelegramAuth" href="/modules/telegram-auth" icon="key-round">
-    Хранилище пользователей, HTTP API `/tg/auth/*` и синхронизация UID в accsdb
-  </Card>
-  <Card title="TelegramAuthBot" href="/modules/telegram-auth-bot" icon="bot">
-    Telegram-бот: привязка UID, устройства и админ-команды
-  </Card>
-</Columns>
-
-### Включить оба модуля
-
-<Steps>
-  <Step title="Скопируйте секции в init.conf">
-    Возьмите структуру из `Modules/Community/TelegramAuth/init.merge.example.json` и `TelegramAuthBot/init.merge.example.json`.
-  </Step>
-  <Step title="Задайте одинаковый secrets">
-    `mutations_api_secret` должен совпадать в обоих модулях и быть ненулевым в проде.
-  </Step>
-  <Step title="Включите манифесты">
-    В `manifest.json` каждого модуля установите `"enable": true` (через копию в `mods/`).
-  </Step>
-  <Step title="Уберите из SkipModules">
-    Удалите `TelegramAuth` и `TelegramAuthBot` из `BaseModule.SkipModules`.
-  </Step>
-  <Step title="Включите TelegramAuth.enable">
-    `TelegramAuth.enable: true` поднимает `accsdb.enable` и синхронизирует UID в `users.json`.
-  </Step>
-</Steps>
-
-API-таблицы: [справочник Telegram](/api/telegram). Уведомления бота: [SeriesNotify](/modules/series-notify).
-
-## QRAuth
-
-Самостоятельная альтернатива связке выше. Не зависит от TelegramAuth и TelegramAuthBot, работает поверх `accsdb` и общего `users.json`.
-
-<Card title="QRAuth" href="/modules/qr-auth" icon="qr-code" horizontal>
-  Экран входа с QR-кодом и фоном из постеров, собственный Telegram-бот: вход на ТВ без пароля, заявки на доступ, бан и разбан из Telegram
+<Card title="Telegram" href="/modules/telegram" icon="bot" horizontal>
+  QR-вход по UID устройства, экран входа (`gate`, `plugins/override/deny.js`), один бот для устройств, заявок, админки и уведомлений о сериях. Секция `Telegram`, маршруты `/tg/auth/*`, `/tgbot/qr/*`, `/api/tg/*`.
 </Card>
-
-<Note>
-  QRAuth выключен по умолчанию: `"enable": false` в `manifest.json`. Не включайте его вместе с Telegram-гейтом (`LampaWeb.telegramAuthGate`): гейт подменяет `deny.js`, и экран QRAuth не показывается.
-</Note>
-
-## OidcAuth
-
-Вход через любой OpenID Connect провайдер (Authelia, Authentik, Keycloak, Pocket ID и др.) поверх стандартного `accsdb` и `users.json`.
 
 <Card title="OidcAuth" href="/modules/oidc-auth" icon="shield-check" horizontal>
-  Кнопка редиректа в IdP с PKCE, локально генерируемый SVG QR-код, подтверждение QR с уже авторизованного устройства, опциональная проверка JWKS и сохранение существующего UID
+  Вход через любой OpenID Connect провайдер (Authelia, Authentik, Keycloak, Pocket ID): кнопка редиректа в IdP с PKCE, локально генерируемый SVG QR-код, подтверждение QR с уже авторизованного устройства, опциональная проверка JWKS. Секция `OidcAuth`, маршруты `/oidc/*`.
 </Card>
 
-<Note>
-  OidcAuth выключен по умолчанию (`"enable": false` в `manifest.json`). При включении автоматически активирует `accsdb.enable` и устанавливает свой экран входа в `plugins/override/deny.js`.
-</Note>
+|  | Telegram | OidcAuth |
+| --- | --- | --- |
+| Провайдер входа | Telegram-бот | IdP по OpenID Connect |
+| Подтверждение входа | Кнопка или скан в боте | Редирект в IdP или подтверждение с авторизованного устройства |
+| Экран входа | `gate` пишет `deny.js` | `overrideDeny` пишет `deny.js` |
+| По умолчанию | В манифесте `"enable": true`, но имя в `SkipModules` базового конфига — модуль не компилируется | `"enable": false` в `manifest.json` |
+
+<Warning>
+  Оба модуля пишут один `plugins/override/deny.js`. Оставьте один экран входа: если у `OidcAuth` включены `enable` и `overrideDeny`, он забирает файл, а Telegram пишет строку в лог.
+</Warning>
+
+## Какой выбрать
+
+- **Telegram** — если IdP у вас нет, а вход, устройства пользователей и уведомления о новых сериях можно вести из одного бота.
+- **OidcAuth** — если уже есть IdP с политикой доступа и двухфакторной аутентификацией и вход нужно вести через него.
+
+Подробное описание, конфигурация, эндпоинты и диагностика — на страницах модулей: [Telegram](/modules/telegram) и [OidcAuth](/modules/oidc-auth).

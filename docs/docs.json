@@ -56,7 +56,23 @@
   "redirects": [
     {
       "source": "/modules/tg-notify",
-      "destination": "/modules/series-notify"
+      "destination": "/modules/telegram"
+    },
+    {
+      "source": "/modules/telegram-auth",
+      "destination": "/modules/telegram"
+    },
+    {
+      "source": "/modules/telegram-auth-bot",
+      "destination": "/modules/telegram"
+    },
+    {
+      "source": "/modules/qr-auth",
+      "destination": "/modules/telegram"
+    },
+    {
+      "source": "/modules/series-notify",
+      "destination": "/modules/telegram"
     },
     {
       "source": "/docs",
@@ -266,11 +282,8 @@
                 "group": "Интеграции",
                 "pages": [
                   "modules/community",
-                  "modules/telegram-auth",
-                  "modules/telegram-auth-bot",
-                  "modules/qr-auth",
+                  "modules/telegram",
                   "modules/oidc-auth",
-                  "modules/series-notify",
                   "modules/kit",
                   "modules/external-bind",
                   "modules/native-apple-tv",

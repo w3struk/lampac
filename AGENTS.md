@@ -31,7 +31,7 @@ Role boundaries (detail on each role card):
 
 - `lampac-modules` creates the project skeleton. The area agent then edits behavior. They do not edit the same controller in one task.
 - `lampac-core` owns `Core/`, including `Core/Middlewares/ProxyAPI*.cs`. `lampac-media` owns `Modules/Proxy`, transcoding, TorrServer, DLNA, and Tracks.
-- `Modules/OnlinePacks` belongs to `lampac-online`, not `lampac-clients`.
+- `Modules/Online*` (`OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, `OnlineAnime`) belongs to `lampac-online`, not `lampac-clients`.
 - A security pass stays with the agent that owns the directory and uses the review pass in `lampac-repo`. There is no security agent.
 
 ## Interaction matrix
@@ -41,13 +41,13 @@ Role boundaries (detail on each role card):
 | `lampac-core` | Host, middleware, named HTTP clients, module load | `lampac-core`, `lampac-repo` | `Core/` | [role card](.agents/agents/lampac-core.md) |
 | `lampac-shared` | HTTP helpers, hybrid cache, base controllers, `CoreInit` | `lampac-shared`, `lampac-repo` | `Shared/` | [role card](.agents/agents/lampac-shared.md) |
 | `lampac-modules` | New module skeleton: manifest, ModInit, csproj, solution entry | `lampac-modules`, `lampac-repo` | `Modules/<New>/`, `NextGen.slnx` | [role card](.agents/agents/lampac-modules.md) |
-| `lampac-online` | VOD plugin and one provider family | `lampac-online`, `lampac-repo`, `reference.md`; `lampac-modules` if the csproj is missing | `Online/`, `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, `OnlineAnime`, `OnlinePacks` | [role card](.agents/agents/lampac-online.md) |
+| `lampac-online` | VOD plugin and one provider family | `lampac-online`, `lampac-repo`, `reference.md`; `lampac-modules` if the csproj is missing | `Online/`, `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, `OnlineAnime` | [role card](.agents/agents/lampac-online.md) |
 | `lampac-sisi` | 18+ plugin, one adult site, or one NextHUB yaml | `lampac-sisi`, `lampac-repo`, `lampac-modules` | `SISI/`, `Modules/Adult`, `Modules/NextHUB` | [role card](.agents/agents/lampac-sisi.md) |
 | `lampac-media` | Playback modules outside Core middleware | `lampac-media`, `lampac-repo`, `reference.md` | `Modules/Proxy`, `Transcoding`, `GStreamer`, `TorrServer`, `DLNA`, `Tracks` | [role card](.agents/agents/lampac-media.md) |
 | `lampac-jacred` | Torrent indexer API and one tracker | `lampac-jacred`, `lampac-repo`, `lampac-modules` | `Modules/JacRed` | [role card](.agents/agents/lampac-jacred.md) |
 | `lampac-music` | Music search, playlists, one audio provider, stream relay | `lampac-music`, `lampac-repo` | `Modules/Music` | [role card](.agents/agents/lampac-music.md) |
-| `lampac-sync` | Bookmarks, timecode, storage, joint watch, series notify | `lampac-sync`, `lampac-repo` | `Modules/Sync`, `WatchTogether`, `SeriesNotify` | [role card](.agents/agents/lampac-sync.md) |
-| `lampac-community` | Telegram, OIDC, QR, notify bot | `lampac-community`, `lampac-repo` | `Modules/Community`, `Modules/Tg-notify.bot` | [role card](.agents/agents/lampac-community.md) |
+| `lampac-sync` | Bookmarks, timecode, storage, joint watch | `lampac-sync`, `lampac-repo` | `Modules/Sync`, `WatchTogether` | [role card](.agents/agents/lampac-sync.md) |
+| `lampac-community` | Telegram login, bot, QR, notifications, OIDC | `lampac-community`, `lampac-repo` | `Modules/Community` | [role card](.agents/agents/lampac-community.md) |
 | `lampac-admin` | Admin UI, database editor, weblog, telemetry | `lampac-admin`, `lampac-repo` | `Modules/AdminPanel`, `DatabaseEditor`, `WebLog`, `Telemetry`, `LogUserRequest-Lite` | [role card](.agents/agents/lampac-admin.md) |
 | `lampac-clients` | Device and UI adapters | `lampac-clients`, `lampac-repo` | `Modules/LampaWeb`, `ForkPlayerXML`, `MsxNative`, `LampacApk`, `Catalog`, `Kit`, `ExternalBind`, `PidTor`, `Potok` | [role card](.agents/agents/lampac-clients.md) |
 | `lampac-deploy` | Install, image, Helm, Ansible, shipped config, release workflows | `lampac-deploy`, `lampac-repo` | `install.sh`, `Dockerfile`, compose files, `charts/`, `ansible/`, `build.sh`, `Makefile`, `config/`, `.github/workflows/release.yml`, `.github/workflows/pages.yml` | [role card](.agents/agents/lampac-deploy.md) |
@@ -90,8 +90,8 @@ No skill ships a `.py`, `.sh`, or `.cjs` helper. The metadata validator is `.age
 | `lampac-media` | `.agents/skills/lampac-media/SKILL.md` | Playback path name | One module diff outside Core middleware | `lampac-repo`, `reference.md` in the same folder |
 | `lampac-jacred` | `.agents/skills/lampac-jacred/SKILL.md` | Tracker or indexer route | Diff in `Modules/JacRed` | `lampac-repo`, `lampac-modules` |
 | `lampac-music` | `.agents/skills/lampac-music/SKILL.md` | `/music` route or provider folder | Diff in `Modules/Music` | `lampac-repo` |
-| `lampac-sync` | `.agents/skills/lampac-sync/SKILL.md` | Bookmark, timecode, storage, watch, or notify | One of those modules | `lampac-repo` |
-| `lampac-community` | `.agents/skills/lampac-community/SKILL.md` | Telegram, OIDC, QR, or notify bot | One auth module | `lampac-repo` |
+| `lampac-sync` | `.agents/skills/lampac-sync/SKILL.md` | Bookmark, timecode, storage, or watch | One of those modules | `lampac-repo` |
+| `lampac-community` | `.agents/skills/lampac-community/SKILL.md` | Telegram, OIDC, QR, or notifications | One module under `Modules/Community` | `lampac-repo` |
 | `lampac-admin` | `.agents/skills/lampac-admin/SKILL.md` | Admin, editor, weblog, or telemetry route | Diff that keeps `[Authorization]` | `lampac-repo` |
 | `lampac-clients` | `.agents/skills/lampac-clients/SKILL.md` | Lampa, ForkPlayer, MSX, APK, Catalog, Kit, ExternalBind, PidTor, or Potok | One adapter | `lampac-repo` |
 | `lampac-deploy` | `.agents/skills/lampac-deploy/SKILL.md` | Install, image, chart, ansible, config, release, or Pages workflow | One file from that skill's table | `lampac-repo` |

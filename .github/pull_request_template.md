@@ -2,7 +2,7 @@
 Title (required): type(scope): short summary
   Types: feat | fix | docs | chore | ci | deps | security | revert
   Scope: module/area, e.g. Kinogo, GStreamer, install, Sync
-  Breaking: add ! after type/scope → fix(QRAuth)!: ...
+  Breaking: add ! after type/scope → fix(Telegram)!: ...
   Prefer English titles (existing convention). Body may be RU or EN.
   See CONTRIBUTING.md
 -->

@@ -44,8 +44,7 @@
 - **TimeCode** — сохранение позиции воспроизведения
 - **TmdbProxy** — локальный кеш TMDB API
 - **LampaWeb** — хостинг Lampa UI (авто-обновление с GitHub), виджеты Samsung Tizen (`/samsung.wgt`) и LG webOS (`/lg.ipk`)
-- **SeriesNotify** — Telegram-уведомления о новых сериях и озвучках, плагин `/tg-notify.js`
-- **QRAuth** — экран входа с QR-кодом и Telegram-бот для выдачи доступа (accsdb), `Modules/Community/QRAuth`
+- **Telegram** — QR-вход по UID, бот и уведомления о новых сериях и озвучках, плагин `/tg-notify.js`
 - **WebLog** — отладка HTTP и Playwright-трафика в реальном времени
 - **Playwright** — автоматизация Chromium/Firefox для обхода JS-защит
 - **RCH** — WebSocket-реле для клиентов за NAT (`/nws`)
@@ -377,8 +376,7 @@ cd publish && dotnet Core.dll
       "ForkPlayerXML",
       "MsxNative",
       "Potok",
-      "TelegramAuth",
-      "TelegramAuthBot"
+      "Telegram"
     ],
     "LoadModules": [".*"]
   }
@@ -391,7 +389,7 @@ cd publish && dotnet Core.dll
 
 Состояние модуля задают `manifest.json` (`enable`) и списки `BaseModule.SkipModules` / `LoadModules`. Каталог, маршруты и риски публичного доступа: [docs.lampac.dev/modules/overview](https://docs.lampac.dev/modules/overview).
 
-В `base.conf` из SkipModules: Catalog, Tracks, Transcoding, WebLog, CacheMedia, ForkPlayerXML, MsxNative, Potok, TelegramAuth, TelegramAuthBot. `ProxyLimiter` загружается по умолчанию. `DLNA` исключён в starter `example.init.conf`, не в `base.conf`.
+В `base.conf` из SkipModules: Catalog, Tracks, Transcoding, WebLog, CacheMedia, ForkPlayerXML, MsxNative, Potok, Telegram. `ProxyLimiter` загружается по умолчанию. `DLNA` исключён в starter `example.init.conf`, не в `base.conf`.
 
 > [!WARNING]
 > Модули **DLNA**, **Tracks**, **Transcoding**, **GStreamer** и **Catalog** не экранируют входящие запросы как публичный API. Не открывайте их в интернет без firewall, reverse proxy и аутентификации.
@@ -464,9 +462,7 @@ cd publish && dotnet Core.dll
 │  │  Modules/OnlineRUS · OnlinePaid · OnlineAnime · OnlineENG │  │
 │  │  OnlineUKR · OnlineGEO  — по одному проекту на провайдера │  │
 │  │  Modules/Adult/* — платформы 18+                          │  │
-│  │  Modules/Community/* — TelegramAuth, TelegramAuthBot      │  │
-│  │  Modules/Community/QRAuth — вход по QR через Telegram     │  │
-│  │  Modules/SeriesNotify — уведомления о сериях/озвучках     │  │
+│  │  Modules/Community — Telegram, OIDC                       │  │
 │  └───────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -556,7 +552,7 @@ lampac/
 │   ├── AdminPanel/             # Веб-админка (manifest: enable: false)
 │   ├── Adult/                  # Платформы 18+ (15 источников)
 │   ├── Catalog/                # Каталог сайтов (YAML)
-│   ├── Community/              # TelegramAuth, TelegramAuthBot, QRAuth
+│   ├── Community/              # Telegram, OidcAuth
 │   ├── DLNA/                   # DLNA/UPnP медиасервер
 │   ├── ForkPlayerXML/          # ForkPlayer: /fxml
 │   ├── GStreamer/              # HLS/fMP4 транскодинг (/gst/*)
@@ -577,7 +573,6 @@ lampac/
 │   ├── Proxy/                  # CubProxy, TmdbProxy, CacheMedia, CorsMedia, Corseu, ProxyLimiter
 │   ├── Sync/                   # Sync, SyncEvents, Storage, TimeCode
 │   ├── TorrServer/             # Управление TorrServer
-│   ├── SeriesNotify/           # Telegram-уведомления о сериях/озвучках
 │   ├── Tracks/                 # Субтитры и дорожки (FFprobe)
 │   ├── Transcoding/            # FFmpeg транскодинг
 │   ├── WatchTogether/          # Синхронный просмотр
@@ -613,14 +608,11 @@ lampac/
 | [Online/README.md](Online/README.md) | VOD-ядро, `/online.js`, `/lite/`, PidTor, Externalids |
 | [SISI/README.md](SISI/README.md) | 18+-ядро, платформы `Modules/Adult/*`, таблица маршрутов |
 | [Modules/NextHUB/README.md](Modules/NextHUB/README.md) | YAML-сайты, `/nexthub`, конфиг, WAF |
-| [Modules/Community/README.md](Modules/Community/README.md) | Telegram-авторизация, клиент Lampa, API |
-| [Modules/Community/TelegramAuth/README.md](Modules/Community/TelegramAuth/README.md) | HTTP API `/tg/auth/…`, accsdb, хранилище |
-| [Modules/Community/TelegramAuthBot/README.md](Modules/Community/TelegramAuthBot/README.md) | Long polling-бот, команды, конфиг |
-| [Modules/Community/QRAuth/README.md](Modules/Community/QRAuth/README.md) | Экран входа с QR (`deny.js`), Telegram-бот, фон из постеров, конфиг |
+| [Modules/Community/README.md](Modules/Community/README.md) | Обзор Community: Telegram и OidcAuth, миграция |
+| [Modules/Community/Telegram/README.md](Modules/Community/Telegram/README.md) | QR-вход по UID, бот, уведомления, `/tg/auth/*`, `/api/tg/*` |
 | [Modules/GStreamer/README.md](Modules/GStreamer/README.md) | Серверный транскодинг, `gst` в init.conf, `/gst.js` |
 | [Modules/LampacApk/README.md](Modules/LampacApk/README.md) | Генерация Android APK под адрес текущего сервера, подпись и кеш |
 | [Modules/LampaWeb/README.md](Modules/LampaWeb/README.md) | Lampa UI, виджеты Tizen/webOS, `lampainit.js` |
-| [Modules/SeriesNotify/README.md](Modules/SeriesNotify/README.md) | Telegram-подписки на серии/озвучки, `/api/tg/*` |
 | [Modules/ExternalBind/README.md](Modules/ExternalBind/README.md) | Привязка Lite/Online, флаг локального IP |
 | [charts/lampac/README.md](charts/lampac/README.md) | Helm-чарт для Kubernetes (`ghcr.io/lampac-nextgen/lampac`) |
 

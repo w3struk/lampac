@@ -2,8 +2,7 @@
 name: lampac-sync
 description: >-
   Works on Lampac user sync: bookmarks, timecode, storage, sync events, and
-  watch together. Use for /bookmark, /timecode, Modules/Sync, WatchTogether,
-  or SeriesNotify.
+  watch together. Use for /bookmark, /timecode, Modules/Sync, or WatchTogether.
 ---
 
 # Lampac sync
@@ -19,8 +18,6 @@ Read [lampac-repo](../lampac-repo/SKILL.md) first. Pair with [`.cursor/agents/la
 | `Modules/Sync/Storage/` | User storage |
 | `Modules/Sync/SyncEvents/` | Sync event stream |
 | `Modules/WatchTogether/` | Joint playback |
-| `Modules/SeriesNotify/` | Series and voice-over notifications |
-| `Modules/TimeCode/` | Only if the route is not already in `Modules/Sync/TimeCode` |
 
 Plugin URLs use `{token}` the same way as `bookmark/js/{token}` and `timecode/js/{token}`. Keep that shape.
 
@@ -32,7 +29,7 @@ Plugin URLs use `{token}` the same way as `bookmark/js/{token}` and `timecode/js
 
 ## Current shape
 
-Bookmarks: `bookmark.js`, `bookmark/js/{token}`, then `/bookmark/list|set|add|remove|sync` in `Modules/Sync/Sync/Controllers/BookmarkController.cs`. Timecode: `timecode.js` and `/timecode/add` in `Modules/Sync/TimeCode/Controller.cs`. Storage and SyncEvents are sibling projects. WatchTogether and SeriesNotify are separate modules, not actions on the bookmark controller.
+Bookmarks: `bookmark.js`, `bookmark/js/{token}`, then `/bookmark/list|set|add|remove|sync` in `Modules/Sync/Sync/Controllers/BookmarkController.cs`. Timecode: `timecode.js` and `/timecode/add` in `Modules/Sync/TimeCode/Controller.cs`. Storage and SyncEvents are sibling projects. WatchTogether is a separate module, not an action on the bookmark controller.
 
 ## Review pass
 

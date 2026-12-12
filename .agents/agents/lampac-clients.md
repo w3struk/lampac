@@ -30,5 +30,5 @@ Lampa web UI, ForkPlayer XML, MSX, Lampac APK, Catalog, Kit, ExternalBind, PidTo
 ## Does not own
 
 - Proxy, Online parsers, or auth
-- `Modules/OnlinePacks` (`lampac-online`)
+- `Modules/Online*` (`lampac-online`)
 - APK signing keys in the diff

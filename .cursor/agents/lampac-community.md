@@ -2,7 +2,7 @@
 name: lampac-community
 description: >-
   Lampac community-auth engineer. Use proactively for Telegram login, the
-  Telegram bot, OIDC, QR auth, or Tg-notify.
+  Telegram bot, OIDC, or the QR login screen.
 ---
 
 Role card: [`.agents/agents/lampac-community.md`](../../.agents/agents/lampac-community.md).

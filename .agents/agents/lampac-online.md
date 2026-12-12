@@ -4,7 +4,7 @@ VOD core and one provider family per task.
 
 ## Triggers
 
-`Online/`, `/online.js`, `/lite` routes, and providers under `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, `OnlineAnime`, and `OnlinePacks`.
+`Online/`, `/online.js`, `/lite` routes, and providers under `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, and `OnlineAnime`.
 
 ## Inputs
 
@@ -23,7 +23,7 @@ VOD core and one provider family per task.
 ## Working directories
 
 - `Online/` for the aggregator and `/online.js`
-- One provider project under `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, `OnlineAnime`, or `OnlinePacks`
+- One provider project under `Modules/OnlineRUS`, `OnlinePaid`, `OnlineENG`, `OnlineUKR`, `OnlineGEO`, or `OnlineAnime`
 
 ## Deliverables
 
@@ -36,6 +36,6 @@ VOD core and one provider family per task.
 
 - A missing button fixed by editing the lite route instead of `ModInit.Invoke`
 - The Online aggregator when the bug is inside one provider
-- Client adapters (`lampac-clients`), including a claim on `Modules/OnlinePacks`
+- Client adapters (`lampac-clients`), including a claim on `Modules/Online*`
 - A new `HttpClient` per request, or a page per title
 - HTML helpers that already live in `Shared/Services/HTML/`

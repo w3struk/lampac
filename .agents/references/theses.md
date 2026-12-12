@@ -33,7 +33,7 @@ Portable contracts for every host that reads this repository. Product behavior i
 
 - `lampac-modules` creates the project skeleton. The area agent then edits behavior.
 - `lampac-core` owns `Core/`, including `Core/Middlewares/ProxyAPI*.cs`. `lampac-media` owns `Modules/Proxy`, transcoding, TorrServer, DLNA, and Tracks.
-- `Modules/OnlinePacks` belongs to `lampac-online`, not `lampac-clients`.
+- `Modules/Online*` belongs to `lampac-online`, not `lampac-clients`.
 - A security pass stays with the agent that owns the directory and uses the review pass in `lampac-repo`. There is no security agent.
 - `lampac-repo` is a skill, not an agent. Every Lampac role reads it.
 

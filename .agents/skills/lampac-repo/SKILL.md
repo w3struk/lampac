@@ -33,6 +33,7 @@ Read the layer you are changing. Do not invent a default.
 2. `config/base.conf` — override shipped with the tree
 3. Operator `init.conf` / `init.yaml` at runtime (CWD)
 4. `manifest.json` `enable` — whether that module is compiled and loaded
+5. `BaseModule.SkipModules` — a folder listed there is not compiled at all, regardless of the manifest
 
 `example.init.conf` is a template. Publishing copies module sources into `module/`; `TestModules` goes to `mods/`.
 
@@ -71,13 +72,13 @@ When the user asks to analyze or improve a subsystem:
 | Host, middleware, `Core/Middlewares/ProxyAPI*.cs` | `lampac-core` | `lampac-core` |
 | Shared library | `lampac-shared` | `lampac-shared` |
 | New module skeleton only | `lampac-modules` | `lampac-modules` |
-| VOD providers, including `Modules/OnlinePacks` | `lampac-online` | `lampac-online` |
+| VOD providers, including `Modules/Online*` | `lampac-online` | `lampac-online` |
 | SISI, Adult, NextHUB | `lampac-sisi` | `lampac-sisi` |
 | `Modules/Proxy`, transcode, TorrServer, DLNA, Tracks | `lampac-media` | `lampac-media` |
 | JacRed | `lampac-jacred` | `lampac-jacred` |
 | Music | `lampac-music` | `lampac-music` |
-| Bookmarks, timecode, watch together, SeriesNotify | `lampac-sync` | `lampac-sync` |
-| Telegram, OIDC, QR, Tg-notify | `lampac-community` | `lampac-community` |
+| Bookmarks, timecode, watch together | `lampac-sync` | `lampac-sync` |
+| Telegram, OIDC, QR | `lampac-community` | `lampac-community` |
 | Admin, editor, logs | `lampac-admin` | `lampac-admin` |
 | Lampa, ForkPlayer, MSX, APK, Catalog, Kit, ExternalBind, PidTor, Potok | `lampac-clients` | `lampac-clients` |
 | Install, Docker, config, `.github/workflows/release.yml`, `.github/workflows/pages.yml` | `lampac-deploy` | `lampac-deploy` |

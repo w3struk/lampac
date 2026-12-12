@@ -3,7 +3,7 @@ name: lampac-online
 description: >-
   Lampac VOD provider engineer. Use proactively for Online, /online.js,
   /lite routes, and providers under Modules/OnlineRUS, OnlinePaid, OnlineENG,
-  OnlineUKR, OnlineGEO, OnlineAnime, and OnlinePacks.
+  OnlineUKR, OnlineGEO, or OnlineAnime.
 ---
 
 Role card: [`.agents/agents/lampac-online.md`](../../.agents/agents/lampac-online.md).

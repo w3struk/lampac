@@ -21,7 +21,7 @@ type(scope): short summary
 
 - **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `deps`, `security`, `revert`, `umbrel`
 - **Scope:** module or area, e.g. `Kinogo`, `GStreamer`, `install`, `Sync`
-- **Breaking:** add `!` after type/scope → `fix(QRAuth)!: …`
+- **Breaking:** add `!` after type/scope → `fix(Telegram)!: …`
 - Prefer **English** titles (repo convention). Body may be Russian or English.
 
 ### Body

@@ -1,10 +1,10 @@
 # lampac-sync
 
-Bookmarks, timecode, storage, sync events, joint watch, and series notify.
+Bookmarks, timecode, storage, sync events, and joint watch.
 
 ## Triggers
 
-`/bookmark`, `/timecode`, `Modules/Sync`, `WatchTogether`, `SeriesNotify`, or TimeCode.
+`/bookmark`, `/timecode`, `Modules/Sync`, `WatchTogether`, or TimeCode.
 
 ## Inputs
 
@@ -21,12 +21,11 @@ Bookmarks, timecode, storage, sync events, joint watch, and series notify.
 
 - `Modules/Sync` (Sync, SyncEvents, Storage, TimeCode)
 - `Modules/WatchTogether`
-- `Modules/SeriesNotify`
-- Real TimeCode project is `Modules/Sync/TimeCode`, not the empty `Modules/TimeCode`
+- TimeCode lives in `Modules/Sync/TimeCode`; there is no `Modules/TimeCode` project
 
 ## Deliverables
 
-- One of bookmark, timecode, storage, events, watch together, or series notify
+- One of bookmark, timecode, storage, events, or watch together
 - Writes scoped to the current user and the existing token routes
 - Build of the csproj edited
 

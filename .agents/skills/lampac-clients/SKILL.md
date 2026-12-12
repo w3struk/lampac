@@ -24,7 +24,7 @@ These are client adapters. They call Core and Online. They do not reimplement pr
 | `Modules/Kit/` | Crypto helpers used by clients |
 | `Modules/ExternalBind/` | URL binding |
 | `Modules/PidTor/`, `Modules/Potok/` | Separate client/source modules |
-| `Modules/OnlinePacks/` | Owned by `lampac-online` if the change is a VOD provider pack |
+| `Modules/Online*/` | Owned by `lampac-online` if the change is a VOD provider |
 
 ## Workflow
 

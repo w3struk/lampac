@@ -1,46 +1,72 @@
 ---
 title: "Telegram API"
 sidebarTitle: "Telegram"
-description: "HTTP-маршруты TelegramAuth /tg/auth/* и SeriesNotify /api/tg/*."
-keywords: ["TelegramAuth API", "SeriesNotify", "api/tg", "bind/complete"]
+description: "HTTP-маршруты модуля Telegram: вход и устройства /tg/auth/*, QR-экран /tgbot/qr/*, уведомления /api/tg/*."
+keywords: ["Telegram API", "tg/auth", "api/tg", "bind/complete", "tgbot/qr"]
 ---
 
-Конфиг и риски: [TelegramAuth](/modules/telegram-auth), [TelegramAuthBot](/modules/telegram-auth-bot), [SeriesNotify](/modules/series-notify).
+Настройка и риски: [Telegram](/modules/telegram).
 
-## TelegramAuth
+## Вход и устройства
 
-| Метод | Путь | Назначение |
-| --- | --- | --- |
-| `GET` | `/tg/auth/status` | Опрос гейта до успеха авторизации |
-| `GET` | `/tg/auth/me` | Текущий пользователь |
-| `POST` | `/tg/auth/bind/start` | Начать привязку |
-| `POST` | `/tg/auth/bind/complete` | Бот завершает привязку UID |
-| `GET` | `/tg/auth/user/by-telegram` | Найти пользователя по Telegram ID |
-| `GET` | `/tg/auth/devices` | Список устройств |
-| `POST` | `/tg/auth/device/name` | Сохранить название устройства |
-| `POST` | `/tg/auth/device/unbind` | Отвязать устройство |
-| `POST` | `/tg/auth/device/reactivate` | Повторно активировать устройство |
-| `GET` | `/tg/auth/admin/users` | Админ: список пользователей |
-| `POST` | `/tg/auth/admin/user` | Админ: создать пользователя |
-| `POST` | `/tg/auth/admin/user/patch` | Админ: изменить пользователя |
-| `POST` | `/tg/auth/import` | Импорт привязок |
+| Метод | Путь | Доступ | Назначение |
+| --- | --- | --- | --- |
+| `GET` | `/tg/auth/status` | `uid` | Опрос экрана входа до успеха авторизации |
+| `GET` | `/tg/auth/me` | cookie или секрет | Запись владельца UID |
+| `POST` | `/tg/auth/bind/start` | без проверки | Начать привязку |
+| `POST` | `/tg/auth/bind/complete` | cookie или секрет | Завершить привязку UID |
+| `GET` | `/tg/auth/user/by-telegram` | cookie или секрет | Найти пользователя по Telegram ID |
+| `GET` | `/tg/auth/devices` | cookie или секрет | Список устройств |
+| `POST` | `/tg/auth/device/name` | cookie или секрет | Сохранить название устройства |
+| `POST` | `/tg/auth/device/unbind` | cookie или секрет | Отвязать устройство |
+| `POST` | `/tg/auth/device/reactivate` | cookie или секрет | Повторно активировать устройство |
+| `POST` | `/tg/auth/devices/cleanup` | cookie или секрет | Очистить неактивные устройства |
+| `GET` | `/tg/auth/admin/users` | cookie или секрет | Админ: список пользователей |
+| `GET` | `/tg/auth/admin/user` | cookie или секрет | Админ: карточка пользователя |
+| `POST` | `/tg/auth/admin/user/patch` | cookie или секрет | Админ: изменить пользователя |
+| `POST` | `/tg/auth/admin/user/disabled` | cookie или секрет | Админ: включить или отключить пользователя |
+| `POST` | `/tg/auth/admin/user/pending` | cookie или секрет | Админ: подтвердить или отклонить заявку |
 
 <ParamField query="uid" type="string">
-  UID устройства Lampa для `/tg/auth/status`.
+  UID устройства Lampa для `/tg/auth/status`. В `/tg/auth/device/name` UID передаётся в теле запроса.
 </ParamField>
 
 ```bash
 curl -fsS "http://127.0.0.1:9118/tg/auth/status?uid=DEVICE_UID"
 ```
 
-## SeriesNotify
+«cookie или секрет» значит cookie `accspasswd` с root-паролем Lampac из файла `passwd` (`CoreInit.rootPasswd`) или заголовок `X-TelegramAuth-Mutations-Secret` со значением `Telegram.mutations_api_secret`. Обычный пароль пользователя `users.json` здесь не подходит: он вернёт `401` и учитывается в mutation-lockout. Если `mutations_api_secret` пуст, заголовок не принимается. `GET /tg/auth/status` и `POST /tg/auth/bind/start` проверяют только `uid`.
+
+Маршруты `/tg/auth/bind/start` и `/tg/auth/bind/complete` сохранены для HTTP-совместимости. Бот не использует их для входа: UID привязывается через QR или deep-link на экране входа.
+
+## QR-экран
 
 | Метод | Путь | Назначение |
 | --- | --- | --- |
-| `GET` | `/tg-notify.js` | Plugin Lampa |
-| `GET` | `/api/tg/voices` | Голосовые |
-| `POST` | `/api/tg/subscribe` | Подписка |
-| `POST` | `/api/tg/unsubscribe` | Отписка |
-| `GET` | `/api/tg/status` | Статус |
-| `GET` | `/api/tg/link` | Ссылка на бота |
-| `GET` | `/api/tg/subscriptions` | Список подписок |
+| `GET` | `/tgbot/qr/start` | Создать QR-сессию по `uid`; без `gate.enabled` отвечает `404`, без uid или с недопустимыми символами — `400` |
+| `GET` | `/tgbot/qr/status` | Статус сессии (`pending`, `confirmed`, `expired`); UID отдаётся только при `confirmed`; без `session` отвечает `400` |
+| `GET` | `/tgbot/qr/posters` | Состояние фона из постеров |
+| `GET` | `/tgbot/qr/wall` | Готовая стена постеров; `?s=4k` для 4K, `?s=m` для телефона |
+| `POST` | `/tgbot/qr/login-ping` | Заглушка для закэшированного старого `deny.js`, всегда `200` |
+
+Подтверждённая сессия одноразовая: `/tgbot/qr/status` удаляет её после ответа `confirmed`. Сессия живёт 3 минуты и привязана к IP страницы, которая её создала; чужой IP получает `expired`. Маршруты `/tgbot/qr/*` не требуют `accsdb.whitepattern`, их пропускает `ModInit.AllowQrRoutes` через `EventListener.Accsdb`, а создание сессий ограничено WAF (если включён), потолком 512 активных сессий и 8 сессиями на IP. При переполнении вытесняется самая старая неподтверждённая сессия. `429` возвращается также при превышении лимита 8 сессий на IP — до глобального вытеснения.
+
+## Уведомления
+
+| Метод | Путь | Параметры | Назначение |
+| --- | --- | --- | --- |
+| `GET` | `/tg-notify.js` | | Плагин Lampa |
+| `GET` | `/api/tg/voices` | `title`, `year`, `season`, `tmdb_id` | Список озвучек |
+| `POST` | `/api/tg/subscribe` | тело: `tmdb_id`, `title`, `voice`, `voice_source`, `mirage_orid`, `mirage_voice_id`, `collaps_orid`, `kp_id`, `season`, `episode`, `voice_episode` | Подписка |
+| `POST` | `/api/tg/unsubscribe` | тело: `tmdb_id`, `voice` | Отписка |
+| `GET` | `/api/tg/status` | `tmdb_id` | Статус подписки |
+| `GET` | `/api/tg/link` | | Одноразовая ссылка привязки (`linkt_`, 5 минут) для аутентифицированного пользователя `accsdb` |
+| `GET` | `/api/tg/subscriptions` | | Список подписок |
+
+`/api/tg/subscribe`, `/unsubscribe`, `/status` и `/subscriptions` берут UID из `user_uid`.
+
+- `?uid=` — только alias текущего аутентифицированного accsdb-пользователя: его устройство или тот же Telegram-аккаунт в сторе. Произвольный чужой uid игнорируется.
+- `/api/tg/link` требует аутентифицированного пользователя `accsdb`.
+- В режиме только уведомлений (`accsdb.enable: false`, `notify.enable: true`) identity запроса (`token`/`account_email`/`uid`, в этом порядке) — bearer для всех `/api/tg/*`, не только `/link`. Храните её как секрет.
+- `/api/tg/voices` не требует UID, но при `accsdb.enable: true` остаётся за accsdb. Без `whitepattern`/`white_uids`/local-запроса middleware вернёт deny JSON, а не список озвучек.
+- Если UID уже привязан к Telegram через вход, чат находится автоматически. Повторная подписка на тот же `tmdb_id` заменяет прежнюю.
