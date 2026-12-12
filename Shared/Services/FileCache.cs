@@ -7,6 +7,13 @@ public static class FileCache
     private readonly record struct CacheEntry(DateTime lockTime, string value);
     private readonly static ConcurrentDictionary<string, CacheEntry> db = new();
 
+    /// <summary>Сбрасывает кэш указанного ключа (например, после перезаписи override-файла).</summary>
+    public static void Invalidate(string key)
+    {
+        if (!string.IsNullOrEmpty(key))
+            db.TryRemove(key, out _);
+    }
+
     public static string ReadAllText(string path)
         => ReadAllText(path, null, true);
 

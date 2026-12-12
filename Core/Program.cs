@@ -307,7 +307,7 @@ public class Program
             if (accsdb == null)
                 return;
 
-            // TelegramAuth uses the same lock for persistence and cache updates.
+            // The Telegram module uses the same lock for persistence and cache updates.
             lock (accsdb)
             {
                 if (!File.Exists("users.json"))

@@ -54,15 +54,13 @@ body:
         - module:Proxy
         - module:Sync
         - module:Telemetry
-        - module:SeriesNotify
+        - module:Telegram
         - module:TorrServer
         - module:Tracks
         - module:Transcoding
         - module:WatchTogether
         - module:WebLog
-        - module:QRAuth
         - module:OidcAuth
-        - module:TelegramAuth
         - meta:install
         - meta:ci
         - meta:docs

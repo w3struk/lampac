@@ -213,10 +213,6 @@
   color: "1D76DB"
   description: "Modules/Telemetry/"
 
-- name: "module:SeriesNotify"
-  color: "1D76DB"
-  description: "Modules/SeriesNotify/"
-
 - name: "module:TorrServer"
   color: "1D76DB"
   description: "Modules/TorrServer/"
@@ -237,17 +233,13 @@
   color: "1D76DB"
   description: "Modules/WebLog/"
 
-- name: "module:QRAuth"
+- name: "module:Telegram"
   color: "0052CC"
-  description: "Modules/Community/QRAuth"
+  description: "Modules/Community/Telegram"
 
 - name: "module:OidcAuth"
   color: "0052CC"
   description: "Modules/Community/OidcAuth"
-
-- name: "module:TelegramAuth"
-  color: "0052CC"
-  description: "Modules/Community/TelegramAuth"
 
 - name: "meta:ci"
   color: "BFDADC"

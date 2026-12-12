@@ -175,10 +175,10 @@
       - any-glob-to-any-file:
           - "Modules/Telemetry/**"
 
-"module:SeriesNotify":
+"module:Telegram":
   - changed-files:
       - any-glob-to-any-file:
-          - "Modules/SeriesNotify/**"
+          - "Modules/Community/Telegram/**"
 
 "module:TorrServer":
   - changed-files:
@@ -205,21 +205,10 @@
       - any-glob-to-any-file:
           - "Modules/WebLog/**"
 
-"module:QRAuth":
-  - changed-files:
-      - any-glob-to-any-file:
-          - "Modules/Community/QRAuth/**"
-
 "module:OidcAuth":
   - changed-files:
       - any-glob-to-any-file:
           - "Modules/Community/OidcAuth/**"
-
-"module:TelegramAuth":
-  - changed-files:
-      - any-glob-to-any-file:
-          - "Modules/Community/TelegramAuth/**"
-          - "Modules/Community/TelegramAuthBot/**"
 
 "meta:ci":
   - changed-files:

@@ -35,6 +35,7 @@ lampac_init_conf:
       - Tracks
       - Transcoding
       - WebLog
+      - Telegram
   chromium:
     enable: true
     executablePath: /usr/bin/chromium

@@ -1,0 +1,45 @@
+{
+  "Telegram": {
+    "enable": true,
+    "data_dir": "database/telegram",
+    "log_path": "tgbot.log",
+    "bot_token": "",
+    "bot_username": "",
+    "service_name": "Lampac",
+    "admin_ids": [],
+    "max_active_devices_per_user": 5,
+    "auto_provision_users": false,
+    "auto_provision_role": "user",
+    "auto_provision_lang": "ru",
+    "auto_provision_expires_days": 0,
+    "auto_provision_activate_immediately": false,
+    "legacy_import_path": "",
+    "enable_cleanup": true,
+    "notify_admins_on_pending_provision": true,
+    "accsdb_sync_group_admin": 100,
+    "accsdb_sync_group_user": 0,
+    "mutations_api_secret": "",
+    "gate": {
+      "enabled": true,
+      "show_qr": true,
+      "poster_wall": true,
+      "poster_source": "trending",
+      "page_title": "",
+      "page_subtitle": "",
+      "step1_text": "",
+      "step2_text": "",
+      "qr_subcaption": "",
+      "tg_button_text": ""
+    },
+    "notify": {
+      "enable": false,
+      "tmdb_api_key": "",
+      "trakt_client_id": "",
+      "kp_api_key": "",
+      "check_interval_minutes": 60,
+      "tmdb_lang": "ru-RU",
+      "lampac_host": "http://127.0.0.1:9118",
+      "lampac_token": ""
+    }
+  }
+}

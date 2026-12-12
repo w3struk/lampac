@@ -46,10 +46,7 @@
   </Folder>
   <Folder Name="/Modules/Community/">
     <Project Path="Modules/Community/OidcAuth/OidcAuth.csproj" />
-    <Project Path="Modules/Community/QRAuth/QRAuth.csproj" />
-    <Project Path="Modules/Community/TelegramAuth/TelegramAuth.csproj" />
-    <Project Path="Modules/Community/TelegramAuthBot/TelegramAuthBot.csproj" />
-    <Project Path="Modules/SeriesNotify/SeriesNotify.csproj" />
+    <Project Path="Modules/Community/Telegram/Telegram.csproj" />
   </Folder>
   <Folder Name="/Modules/ForkPlayerXML/">
     <Project Path="Modules/ForkPlayerXML/ForkXML.csproj" />

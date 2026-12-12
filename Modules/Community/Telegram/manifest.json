@@ -1,0 +1,15 @@
+{
+  "enable": true,
+  "dynamic": true,
+  "references": [
+    "references/"
+  ],
+  "tree": [
+    "Auth",
+    "Bot",
+    "Gate",
+    "Notify",
+    "Controllers",
+    "ModInit.cs"
+  ]
+}

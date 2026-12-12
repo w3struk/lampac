@@ -16,6 +16,7 @@ BaseModule:
     - Tracks
     - Transcoding
     - WebLog
+    - Telegram
 chromium:
   enable: true
   executablePath: "/usr/bin/chromium"
