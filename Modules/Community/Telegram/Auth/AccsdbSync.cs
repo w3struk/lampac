@@ -298,6 +298,284 @@ namespace Telegram.Auth
             FileLog.Write($"[Telegram] accsdb remove uid_len={key.Length} action={action} row={rowKind}");
         }
 
+        /// <summary>Удаляет корневые строки Telegram-аккаунта и все следы его устройств.
+        /// Строки, которыми владеет аккаунт (params.telegram_id, положительный tg_id или
+        /// comment telegram:&lt;id&gt;), уходят целиком; в общих строках чистятся только uid
+        /// удалённых устройств, чужие id сохраняются. Возвращает число удалённых строк и
+        /// изменённых общих строк.</summary>
+        public static (int Rows, int Folded, HashSet<string> ProtectedUids) RemoveTelegramAccount(string telegramId, IEnumerable<string> deviceUids)
+        {
+            string tg = telegramId?.Trim() ?? "";
+            var protectedUids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (tg.Length == 0)
+                return (0, 0, protectedUids);
+
+            // Отзыв не должен создавать users.json на установке без accsdb. Если файл
+            // уже есть (наследие прошлой синхронизации), его всё равно чистим.
+            if (!File.Exists(Path.GetFullPath(UsersFileName)) && CoreInit.conf?.accsdb?.enable != true)
+                return (0, 0, protectedUids);
+
+            var uids = new HashSet<string>(
+                (deviceUids ?? Enumerable.Empty<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+
+            var removedIds = new List<string>();
+            var touched = new List<JObject>();
+            var promoted = new List<JObject>();
+            var promotedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> effectiveUids = new(StringComparer.OrdinalIgnoreCase);
+            int folded = 0;
+
+            Mutate(list =>
+            {
+                // uid из accs.ids удаляемого аккаунта может оказаться ключом чужой
+                // строки. Такой uid не отзываем: иначе удаление A выкинет B.
+                protectedUids.Clear();
+                foreach (var row in list.OfType<JObject>())
+                {
+                    if (!IsOwnedByOtherTelegram(row, tg))
+                        continue;
+
+                    string? id = row.Value<string>("id")?.Trim();
+                    if (!string.IsNullOrEmpty(id))
+                        protectedUids.Add(id);
+                }
+
+                effectiveUids = uids
+                    .Where(uid => !protectedUids.Contains(uid))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                // 1. Строки аккаунта. Чужие uid из ids не теряем: строку переключаем
+                // на выживший uid и снимаем поля владельца. Сюда попадают и старые
+                // парольные строки QRAuth с одним положительным tg_id.
+                foreach (var row in list.OfType<JObject>().ToList())
+                {
+                    if (!IsOwnedByTelegram(row, tg))
+                        continue;
+
+                    string? oldId = row.Value<string>("id");
+                    var survivors = new List<string>();
+
+                    if (row["ids"] is JArray ids)
+                    {
+                        foreach (var item in ids)
+                        {
+                            string candidate = item?.ToString()?.Trim() ?? "";
+                            if (candidate.Length == 0 || effectiveUids.Contains(candidate))
+                                continue;
+
+                            if (HasOwnRow(list, row, candidate))
+                                continue;
+
+                            if (!survivors.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                                survivors.Add(candidate);
+                        }
+                    }
+
+                    if (survivors.Count == 0)
+                    {
+                        if (!string.IsNullOrWhiteSpace(oldId))
+                            removedIds.Add(oldId);
+                        list.Remove(row);
+                        continue;
+                    }
+
+                    string next = survivors[0];
+                    promotedIds.Add(next);
+                    row["id"] = next;
+                    row["ids"] = new JArray(survivors.Skip(1));
+
+                    bool commentWasOwner = string.Equals(CommentTelegramId(row), tg, StringComparison.Ordinal);
+                    row.Remove("tg_id");
+                    if (row["params"] is JObject parameters)
+                    {
+                        parameters.Remove("telegram_id");
+                        parameters.Remove("telegram_username");
+                        if (!parameters.HasValues)
+                            row.Remove("params");
+                    }
+                    if (commentWasOwner)
+                        row.Remove("comment");
+
+                    if (!string.Equals(oldId, next, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(oldId))
+                        removedIds.Add(oldId);
+
+                    promoted.Add(row);
+                    touched.Add(row);
+                }
+
+                // 2. Общие строки: убираем только uid устройств удалённого аккаунта.
+                foreach (var row in list.OfType<JObject>())
+                {
+                    if (row["ids"] is not JArray ids)
+                        continue;
+
+                    var filtered = new JArray(ids.Where(x => !effectiveUids.Contains(x.ToString()?.Trim() ?? "")));
+                    if (filtered.Count == ids.Count)
+                        continue;
+
+                    row["ids"] = filtered;
+                    touched.Add(row);
+                    folded++;
+                }
+
+                // 3. Строка, у которой id — uid удалённого устройства. Если в ids есть
+                // чужой uid, повышаем его; иначе строку удаляем, чтобы uid не остался
+                // ключом доступа после удаления аккаунта.
+                foreach (var row in list.OfType<JObject>().ToList())
+                {
+                    string? id = row.Value<string>("id")?.Trim();
+                    if (string.IsNullOrWhiteSpace(id) || !effectiveUids.Contains(id))
+                        continue;
+
+                    removedIds.Add(id);
+
+                    string? next = null;
+                    if (row["ids"] is JArray ids)
+                    {
+                        foreach (var item in ids)
+                        {
+                            string candidate = item?.ToString()?.Trim() ?? "";
+                            if (candidate.Length == 0 || effectiveUids.Contains(candidate))
+                                continue;
+
+                            if (HasOwnRow(list, row, candidate))
+                                continue;
+
+                            next = candidate;
+                            break;
+                        }
+                    }
+
+                    if (next == null)
+                    {
+                        list.Remove(row);
+                        continue;
+                    }
+
+                    promotedIds.Add(next);
+                    row["id"] = next;
+                    row["ids"] = new JArray((row["ids"] as JArray ?? new JArray())
+                        .Where(x => !string.Equals(x.ToString()?.Trim(), next, StringComparison.OrdinalIgnoreCase)
+                            && !effectiveUids.Contains(x.ToString()?.Trim() ?? "")));
+                    promoted.Add(row);
+                    touched.Add(row);
+                }
+
+                // Повышенный uid теперь ключ своей строки: убираем его из ids чужих
+                // строк, иначе RefreshUsers отдаст его последней строке с другим сроком.
+                if (promotedIds.Count > 0)
+                {
+                    foreach (var row in list.OfType<JObject>())
+                    {
+                        if (row["ids"] is not JArray ids)
+                            continue;
+
+                        var filtered = new JArray(ids.Where(x => !promotedIds.Contains(x.ToString()?.Trim() ?? "")));
+                        if (filtered.Count == ids.Count)
+                            continue;
+
+                        row["ids"] = filtered;
+                        if (!touched.Contains(row))
+                            touched.Add(row);
+                    }
+                }
+            });
+
+            var accsdb = CoreInit.conf?.accsdb;
+            if (removedIds.Count > 0)
+                RemoveCachedRows(removedIds);
+
+            if (accsdb?.users != null)
+            {
+                lock (accsdb)
+                {
+                    // Удалённый uid не должен остаться ключом кэша, даже если строки
+                    // в файле уже нет: poller ядра не умеет вычищать записи.
+                    var remaining = accsdb.users
+                        .Where(u => u == null || string.IsNullOrWhiteSpace(u.id) || !effectiveUids.Contains(u.id.Trim()))
+                        .ToList();
+
+                    if (remaining.Count != accsdb.users.Count)
+                        accsdb.users = new System.Collections.Concurrent.ConcurrentBag<AccsUser>(remaining);
+
+                    foreach (var cached in accsdb.users)
+                    {
+                        if (cached == null || cached.ids == null)
+                            continue;
+
+                        cached.ids = cached.ids
+                            .Where(id => !effectiveUids.Contains(id.Trim()))
+                            .ToList();
+                    }
+
+                    accsdb.RefreshUsers();
+                }
+            }
+
+            foreach (var row in touched)
+                SyncCache(row, exact: true);
+
+            foreach (var row in promoted)
+                SyncCache(row);
+
+            FileLog.Write($"[Telegram] accsdb account delete tgId_len={tg.Length} rows={removedIds.Count} folded={folded} protected={protectedUids.Count}");
+            return (removedIds.Count, folded, protectedUids);
+        }
+
+        /// <summary>Строка явно принадлежит другому Telegram-аккаунту. Её uid нельзя
+        /// отзывать по чужому accs.ids: иначе удаление одного аккаунта выкинет другой.</summary>
+        static bool IsOwnedByOtherTelegram(JObject row, string telegramId)
+        {
+            string? owner = RowOwnerTelegramId(row);
+            if (owner != null && !string.Equals(owner, telegramId, StringComparison.Ordinal))
+                return true;
+
+            string? comment = CommentTelegramId(row);
+            return comment != null && !string.Equals(comment, telegramId, StringComparison.Ordinal);
+        }
+
+        static bool HasOwnRow(JArray list, JObject row, string uid)
+        {
+            return list.OfType<JObject>().Any(r => !ReferenceEquals(r, row)
+                && string.Equals(r.Value<string>("id"), uid, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Строка принадлежит аккаунту, только если все сигналы владельца
+        /// согласны. Один положительный tg_id принимается лишь у старой токен-строки
+        /// QRAuth без ids: в остальных случаях он может конфликтовать с params/comment.</summary>
+        static bool IsOwnedByTelegram(JObject row, string telegramId)
+        {
+            var owners = new HashSet<string>(StringComparer.Ordinal);
+
+            string? tgId = row["tg_id"]?.ToString()?.Trim();
+            string? positiveTgId = null;
+            if (long.TryParse(tgId, NumberStyles.None, CultureInfo.InvariantCulture, out long id) && id > 0)
+                positiveTgId = id.ToString(CultureInfo.InvariantCulture);
+
+            string? fromParams = row["params"]?["telegram_id"]?.ToString()?.Trim();
+            string? fromComment = CommentTelegramId(row);
+
+            if (!string.IsNullOrEmpty(positiveTgId))
+                owners.Add(positiveTgId);
+            if (!string.IsNullOrEmpty(fromParams))
+                owners.Add(fromParams);
+            if (!string.IsNullOrEmpty(fromComment))
+                owners.Add(fromComment);
+
+            if (owners.Count != 1 || !owners.Contains(telegramId))
+                return false;
+
+            // tg_id — единственный сигнал: безопасно только для токен-строки без ids.
+            bool tgIdOnly = positiveTgId == telegramId
+                && string.IsNullOrEmpty(fromParams)
+                && string.IsNullOrEmpty(fromComment);
+            if (tgIdOnly && row["ids"] is JArray)
+                return false;
+
+            return true;
+        }
+
         public static void SetBanByUid(string uid, bool ban, string? preserveOwnerTelegramId = null)
         {
             if (string.IsNullOrWhiteSpace(uid))

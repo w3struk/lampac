@@ -470,7 +470,7 @@ namespace Telegram.Bot
             await AnswerAsync(bot, cb, disable ? "Доступ отключён." : "Доступ включён.", ct: ct);
         }
 
-        static bool TryParsePageTarget(string data, string prefix, out int page, out string targetId)
+        internal static bool TryParsePageTarget(string data, string prefix, out int page, out string targetId)
         {
             page = 0;
             targetId = "";

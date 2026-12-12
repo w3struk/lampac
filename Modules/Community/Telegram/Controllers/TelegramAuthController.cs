@@ -9,6 +9,7 @@ using Shared.Attributes;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -204,6 +205,173 @@ namespace Telegram.Controllers
 
         [HttpGet]
         [AllowAnonymous]
+        [Route("/tg/auth/admin/store/users")]
+        public ActionResult AdminGetStoreUsers()
+        {
+            if (!HasMutationAccess())
+                return MutationUnauthorized();
+
+            string raw;
+            try
+            {
+                raw = store.ReadUsersJson();
+            }
+            catch (Exception ex)
+            {
+                return JsonError(500, "store read failed", ex.Message);
+            }
+
+            try
+            {
+                raw = JArray.Parse(raw).ToString(Formatting.Indented);
+            }
+            catch (JsonException)
+            {
+                // Битый файл отдаём как есть: редактор должен дать его починить.
+            }
+
+            return Content(raw, "application/json; charset=utf-8");
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("/tg/auth/admin/store/users")]
+        public async Task<ActionResult> AdminSaveStoreUsers()
+        {
+            if (!HasMutationAccess())
+                return MutationUnauthorized();
+
+            string raw;
+            using (var reader = new StreamReader(Request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true))
+                raw = await reader.ReadToEndAsync().ConfigureAwait(false);
+
+            if (string.IsNullOrWhiteSpace(raw))
+                return JsonError(400, "body is required");
+
+            JArray rows;
+            try
+            {
+                var parsed = JToken.Parse(raw);
+                if (parsed.Type != JTokenType.Array)
+                    return JsonError(400, "root must be a JSON array", "database/telegram/users.json must be a list of TelegramUserRecord objects");
+                rows = (JArray)parsed;
+            }
+            catch (JsonException ex)
+            {
+                return JsonError(400, "invalid json", ex.Message);
+            }
+
+            if (rows.Count > 10000)
+                return JsonError(400, "too many users", "limit is 10000");
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in rows)
+            {
+                if (item.Type != JTokenType.Object)
+                    return JsonError(400, "invalid array item", "each element must be a JSON object");
+
+                string id = (item["TelegramId"] ?? item["telegramId"])?.ToString()?.Trim() ?? "";
+                if (id.Length == 0)
+                    return JsonError(400, "TelegramId is required", "every store user needs a non-empty TelegramId");
+
+                if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out long numericId) || numericId <= 0)
+                    return JsonError(400, "invalid TelegramId", "TelegramId must be a positive integer");
+
+                if (!string.Equals(id, numericId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+                    return JsonError(400, "invalid TelegramId", "TelegramId must not have leading zeros");
+
+                if (!seen.Add(id))
+                    return JsonError(400, "duplicate TelegramId", id);
+            }
+
+            List<TelegramUserRecord> users;
+            try
+            {
+                users = rows.ToObject<List<TelegramUserRecord>>() ?? new List<TelegramUserRecord>();
+            }
+            catch (JsonException ex)
+            {
+                return JsonError(400, "invalid store record", ex.Message);
+            }
+
+            var uidOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var user in users)
+            {
+                user.TelegramId = user.TelegramId?.Trim() ?? "";
+                user.TgUsername = user.TgUsername?.Trim() ?? "";
+                user.Lang = string.IsNullOrWhiteSpace(user.Lang) ? "ru" : user.Lang.Trim();
+
+                if (!string.Equals(user.Role, "user", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(user.Role, "admin", StringComparison.OrdinalIgnoreCase))
+                    return JsonError(400, "invalid role", $"{user.TelegramId}: use user or admin");
+                user.Role = string.Equals(user.Role, "admin", StringComparison.OrdinalIgnoreCase) ? "admin" : "user";
+
+                user.Devices ??= new List<DeviceRecord>();
+                var localUids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var device in user.Devices)
+                {
+                    string uid = device.Uid?.Trim() ?? "";
+                    if (uid.Length == 0)
+                        return JsonError(400, "empty device uid", user.TelegramId);
+
+                    device.Uid = uid;
+                    if (!localUids.Add(uid))
+                        return JsonError(400, "duplicate device uid", $"{user.TelegramId}: {uid}");
+
+                    if (uidOwners.TryGetValue(uid, out var owner))
+                        return JsonError(409, "device uid belongs to another user", $"{uid}: {owner} / {user.TelegramId}");
+
+                    uidOwners[uid] = user.TelegramId;
+                }
+            }
+
+            // accs.ids другого аккаунта не должен указывать на чужое устройство:
+            // иначе bind/patch вернёт этот uid в accsdb и отберёт доступ.
+            foreach (var user in users)
+            {
+                if (user.Accs?.ids == null)
+                    continue;
+
+                foreach (var alias in user.Accs.ids)
+                {
+                    string value = alias?.Trim() ?? "";
+                    if (value.Length == 0)
+                        continue;
+
+                    if (uidOwners.TryGetValue(value, out var owner)
+                        && !string.Equals(owner, user.TelegramId, StringComparison.Ordinal))
+                        return JsonError(409, "accs.id belongs to another user's device", $"{value}: {owner} / {user.TelegramId}");
+                }
+            }
+
+            if (store.AccsdbSyncEnabled)
+            {
+                foreach (var pair in uidOwners)
+                {
+                    if (AccsdbSync.UidOwnedByOtherTelegram(pair.Key, pair.Value))
+                        return JsonError(409, "device uid already in another users.json row", pair.Key);
+                }
+            }
+
+            TelegramStore.AdminReplaceUsersOutcome outcome;
+            string? replaceError;
+            try
+            {
+                outcome = store.TryReplaceUsersFromAdmin(users, out replaceError);
+            }
+            catch (Exception ex)
+            {
+                return JsonError(500, "store write failed", ex.Message);
+            }
+
+            if (outcome == TelegramStore.AdminReplaceUsersOutcome.RemovedUserRequiresDelete)
+                return JsonError(400, "delete via account endpoint", replaceError);
+
+            return JsonOk(new { ok = true, count = users.Count });
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
         [Route("/tg/auth/admin/user")]
         public ActionResult AdminGetUser([FromQuery] string telegramId)
         {
@@ -290,6 +458,45 @@ namespace Telegram.Controllers
                 return JsonError(400, "invalid payload", err);
 
             return JsonOk(new { ok = true, telegramId = tid.Trim() });
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("/tg/auth/admin/user/delete")]
+        public ActionResult AdminDeleteUser([FromBody] AdminDeleteUserRequest? request)
+        {
+            if (!HasMutationAccess())
+                return MutationUnauthorized();
+
+            if (request == null || string.IsNullOrWhiteSpace(request.TelegramId))
+                return JsonError(400, "telegramId is required");
+
+            TelegramStore.DeleteUserResult result;
+            try
+            {
+                result = store.TryDeleteUser(request.TelegramId.Trim());
+            }
+            catch (Exception ex)
+            {
+                return JsonError(500, "delete failed", ex.Message);
+            }
+
+            if (result.Outcome == TelegramStore.DeleteUserOutcome.NotFound)
+                return JsonError(404, "user not found");
+            if (result.Outcome == TelegramStore.DeleteUserOutcome.CannotDeleteLastAdmin)
+                return JsonError(403, "cannot delete last admin", "Нельзя удалить последнего администратора.");
+            if (result.Outcome == TelegramStore.DeleteUserOutcome.CannotDeleteConfigAdmin)
+                return JsonError(403, "cannot delete config admin", "Этот Telegram ID задан в admin_ids и будет создан заново при перезагрузке конфига.");
+
+            return JsonOk(new
+            {
+                ok = true,
+                telegramId = request.TelegramId.Trim(),
+                sweptOnly = result.SweptOnly,
+                removedRootRows = result.RemovedRootRows,
+                removedNotifyLinks = result.RemovedNotifyLinks,
+                removedNotifySubs = result.RemovedNotifySubs
+            });
         }
 
         [HttpPost]

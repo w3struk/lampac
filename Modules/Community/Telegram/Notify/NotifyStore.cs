@@ -125,6 +125,61 @@ namespace Telegram.Notify
             }
         }
 
+        /// <summary>Удаляет привязки удалённого Telegram-аккаунта: его личный чат
+        /// (chat_id == telegramId) и все личные чаты, привязанные к его устройствам.
+        /// Групповой чат не удаляем: в нём подписки общие. Снимаем только lampac_uid,
+        /// чтобы уведомления группы не отключились у остальных участников.
+        /// Возвращает число удалённых привязок, подписок и отвязанных групп.</summary>
+        public (int Users, int Subs, int Unlinked) RemoveAccount(long telegramId, IEnumerable<string> deviceUids)
+        {
+            var uids = new HashSet<string>(deviceUids ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+
+            lock (_lock)
+            {
+                var personal = new HashSet<long>();
+                var groups = new HashSet<long>();
+
+                foreach (var user in _users)
+                {
+                    bool matches = user.chat_id == telegramId
+                        || (!string.IsNullOrWhiteSpace(user.lampac_uid) && uids.Contains(user.lampac_uid));
+                    if (!matches)
+                        continue;
+
+                    if (user.chat_id < 0)
+                        groups.Add(user.chat_id);
+                    else
+                        personal.Add(user.chat_id);
+                }
+
+                if (personal.Count == 0 && groups.Count == 0)
+                    return (0, 0, 0);
+
+                int users = _users.RemoveAll(u => personal.Contains(u.chat_id));
+
+                int unlinked = 0;
+                foreach (var user in _users)
+                {
+                    if (!groups.Contains(user.chat_id) || string.IsNullOrEmpty(user.lampac_uid))
+                        continue;
+
+                    user.lampac_uid = "";
+                    unlinked++;
+                }
+
+                int subs = 0;
+                foreach (var list in _subs.Values)
+                    subs += list.RemoveAll(s => personal.Contains(s.chat_id));
+
+                if (users > 0 || unlinked > 0)
+                    SaveUsers();
+                if (subs > 0)
+                    SaveSubs();
+
+                return (users, subs, unlinked);
+            }
+        }
+
         public void Add(Subscription subscription)
         {
             lock (_lock)

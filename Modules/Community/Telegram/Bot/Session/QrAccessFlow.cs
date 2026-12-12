@@ -140,6 +140,8 @@ namespace Telegram.Bot
             if (data.StartsWith("ublockask:", StringComparison.Ordinal)) { await HandleUBlockAskAsync(bot, cb, data.Substring(10), ct); return true; }
             if (data.StartsWith("ublockconfirm:", StringComparison.Ordinal)) { await HandleUBlockConfirmAsync(bot, cb, data.Substring(14), ct); return true; }
             if (data.StartsWith("uunblock:", StringComparison.Ordinal)) { await HandleUUnblockAsync(bot, cb, data.Substring(9), ct); return true; }
+            if (data.StartsWith("udel:", StringComparison.Ordinal)) { await HandleUDeleteAskAsync(bot, cb, data.Substring(6), ct); return true; }
+            if (data.StartsWith("udelok:", StringComparison.Ordinal)) { await HandleUDeleteAsync(bot, cb, data.Substring(8), ct); return true; }
 
             return false;
         }
@@ -638,7 +640,8 @@ namespace Telegram.Bot
                     {
                         InlineKeyboardButton.WithCallbackData(
                             $"👤 {(disabled ? "✅" : "⛔")}  {Truncate(label, 24)}",
-                            (disabled ? "e|" : "d|") + page + "|" + pendingUser.TelegramId)
+                            (disabled ? "e|" : "d|") + page + "|" + pendingUser.TelegramId),
+                        InlineKeyboardButton.WithCallbackData("🗑", "udel|" + page + "|" + pendingUser.TelegramId)
                     });
                 }
             }
@@ -783,6 +786,123 @@ namespace Telegram.Bot
 
             await ShowUsersAsync(bot, chatId, cb.From.Id, 0, ct);
             await bot.AnswerCallbackQuery(cb.Id, "Разблокировано.", cancellationToken: ct);
+        }
+
+        static async Task HandleUDeleteAskAsync(ITelegramBotClient bot, CallbackQuery cb, string rest, CancellationToken ct)
+        {
+            if (!Text.IsAdmin(cb.From.Id))
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Недоступно.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            if (!Admin.TryParsePageTarget("udel|" + rest, "udel|", out int page, out string targetId))
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Некорректные данные кнопки.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            if (string.Equals(targetId, cb.From.Id.ToString(), StringComparison.Ordinal))
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Нельзя удалить самого себя.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            var user = ModInit.Store.FindByTelegramId(targetId);
+            if (user == null)
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Пользователь не найден.", showAlert: true, cancellationToken: ct);
+                await ShowUsersAsync(bot, cb.Message?.Chat.Id ?? cb.From.Id, cb.From.Id, page, ct);
+                return;
+            }
+
+            string name = string.IsNullOrWhiteSpace(user.TgUsername) ? targetId : $"{targetId} @{user.TgUsername}";
+            string text =
+                $"🗑  <b>Удалить Telegram-аккаунт?</b>\n\n" +
+                $"👤  <code>{HtmlEsc(name)}</code>\n" +
+                $"роль: <b>{HtmlEsc(user.Role)}</b> · устройств: {(user.Devices ?? new List<DeviceRecord>()).Count}\n\n" +
+                "Будут удалены запись стора, все устройства, привязки уведомлений и все связанные строки users.json. Действие необратимо.";
+
+            var kb = new InlineKeyboardMarkup(new[]
+            {
+                new[]
+                {
+                    InlineKeyboardButton.WithCallbackData("🗑  Удалить", "udelok|" + page + "|" + targetId),
+                    InlineKeyboardButton.WithCallbackData("Отмена", "ulist:" + page)
+                }
+            });
+
+            await RenderMenuAsync(bot, cb.Message?.Chat.Id ?? cb.From.Id, text, kb, ct);
+            await bot.AnswerCallbackQuery(cb.Id, cancellationToken: ct);
+        }
+
+        static async Task HandleUDeleteAsync(ITelegramBotClient bot, CallbackQuery cb, string rest, CancellationToken ct)
+        {
+            if (!Text.IsAdmin(cb.From.Id))
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Недоступно.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            if (!Admin.TryParsePageTarget("udelok|" + rest, "udelok|", out int page, out string targetId))
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Некорректные данные кнопки.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            if (string.Equals(targetId, cb.From.Id.ToString(), StringComparison.Ordinal))
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Нельзя удалить самого себя.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            TelegramStore.DeleteUserResult result;
+            try
+            {
+                result = ModInit.Store.TryDeleteUser(targetId);
+            }
+            catch (Exception ex)
+            {
+                FileLog.Write($"[Telegram] account delete failed tgId={targetId}", ex);
+                await bot.AnswerCallbackQuery(cb.Id, "Ошибка удаления. Повторите ещё раз.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            if (result.Outcome == TelegramStore.DeleteUserOutcome.NotFound)
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Пользователь не найден.", showAlert: true, cancellationToken: ct);
+                await ShowUsersAsync(bot, cb.Message?.Chat.Id ?? cb.From.Id, cb.From.Id, page, ct);
+                return;
+            }
+
+            if (result.Outcome == TelegramStore.DeleteUserOutcome.CannotDeleteLastAdmin)
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Нельзя удалить последнего администратора.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            if (result.Outcome == TelegramStore.DeleteUserOutcome.CannotDeleteConfigAdmin)
+            {
+                await bot.AnswerCallbackQuery(cb.Id, "Этот ID задан в admin_ids и будет создан заново.", showAlert: true, cancellationToken: ct);
+                return;
+            }
+
+            ForgetPending(targetId);
+            FileLog.Write($"[Telegram] Аккаунт удалён tgId={targetId}, admin={cb.From.Id}, rootRows={result.RemovedRootRows}, notify={result.RemovedNotifyLinks}, subs={result.RemovedNotifySubs}");
+
+            await ShowUsersAsync(bot, cb.Message?.Chat.Id ?? cb.From.Id, cb.From.Id, page, ct);
+            await bot.AnswerCallbackQuery(cb.Id, "Аккаунт удалён.", cancellationToken: ct);
+        }
+
+        static void ForgetPending(string telegramId)
+        {
+            if (!long.TryParse(telegramId, out long tgId))
+                return;
+
+            _pendingRequesterNames.TryRemove(tgId, out _);
+            _pendingUsernames.TryRemove(tgId, out _);
+            _pendingQrSessions.TryRemove(tgId, out _);
+            _lastRequest.TryRemove(tgId, out _);
         }
 
         static async Task ShowLegacyCardAsync(ITelegramBotClient bot, long chatId, long senderId, string key, bool confirmBlock, CancellationToken ct)

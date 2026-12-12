@@ -2,9 +2,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Telegram.Notify;
 
 namespace Telegram.Auth
 {
@@ -255,6 +257,142 @@ namespace Telegram.Auth
 
             return UnbindDeviceOutcome.Ok;
         
+            }
+        }
+
+        public enum DeleteUserOutcome
+        {
+            Ok,
+            NotFound,
+            CannotDeleteLastAdmin,
+            CannotDeleteConfigAdmin
+        }
+
+        public sealed class DeleteUserResult
+        {
+            public DeleteUserOutcome Outcome { get; init; }
+            public bool SweptOnly { get; init; }
+            public int RemovedRootRows { get; init; }
+            public int RemovedNotifyLinks { get; init; }
+            public int RemovedNotifySubs { get; init; }
+        }
+
+        /// <summary>Явное удаление Telegram-аккаунта: запись стора, устройства, корневые
+        /// строки accsdb и привязки уведомлений. Не вызывается из удаления отдельной
+        /// accsdb-строки: отвязка устройства остаётся <see cref="UnbindDevice"/>.
+        /// Порядок — сначала отзыв доступа (root, notify), последняя запись стора:
+        /// повтор после сбоя идемпотентен.</summary>
+        public DeleteUserResult TryDeleteUser(string telegramId)
+        {
+            lock (TelegramStore.IoLock)
+            {
+                string tid = telegramId?.Trim() ?? "";
+                if (tid.Length == 0)
+                    return new DeleteUserResult { Outcome = DeleteUserOutcome.NotFound };
+
+                // admin_ids — единственный источник прав бота; EnsureAdminUsers вернёт
+                // такую запись на следующем reload, поэтому удалять её бессмысленно.
+                if ((_conf.admin_ids ?? Array.Empty<long>())
+                    .Any(id => string.Equals(id.ToString(CultureInfo.InvariantCulture), tid, StringComparison.Ordinal)))
+                    return new DeleteUserResult { Outcome = DeleteUserOutcome.CannotDeleteConfigAdmin };
+
+                var users = GetUsers();
+                var user = users.FirstOrDefault(u => string.Equals(u.TelegramId, tid, StringComparison.Ordinal));
+
+                if (user != null
+                    && string.Equals(user.Role, "admin", StringComparison.OrdinalIgnoreCase)
+                    && users.Count(u => !ReferenceEquals(u, user)
+                        && string.Equals(u.Role, "admin", StringComparison.OrdinalIgnoreCase)) == 0
+                    && (_conf.admin_ids ?? Array.Empty<long>()).Length == 0)
+                    return new DeleteUserResult { Outcome = DeleteUserOutcome.CannotDeleteLastAdmin };
+
+                var deviceUids = (user?.Devices ?? new List<DeviceRecord>())
+                    .Select(d => d.Uid?.Trim() ?? "")
+                    .Where(uid => uid.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                // accs.ids — дополнительные alias'ы этого аккаунта. Их тоже отзываем:
+                // иначе удалённый пользователь сохранит вход по alias из ids[].
+                var revokedUids = new HashSet<string>(deviceUids, StringComparer.OrdinalIgnoreCase);
+                foreach (var alias in user?.Accs?.ids ?? new List<string>())
+                {
+                    if (!string.IsNullOrWhiteSpace(alias))
+                        revokedUids.Add(alias.Trim());
+                }
+
+                // Отзыв доступа не должен зависеть от флага «сейчас синхронизировать»:
+                // строки, созданные прошлой синхронизацией, остаются в силе.
+                var (rootRows, _, protectedUids) = AccsdbSync.RemoveTelegramAccount(tid, revokedUids);
+
+                int notifyLinks = 0;
+                int notifySubs = 0;
+                int notifyUnlinked = 0;
+                if (ModInit.notifyEnabled
+                    && long.TryParse(tid, NumberStyles.None, CultureInfo.InvariantCulture, out long chatId))
+                {
+                    (notifyLinks, notifySubs, notifyUnlinked) = NotifyRuntime.Store.RemoveAccount(chatId, deviceUids);
+                    notifyLinks += notifyUnlinked;
+                }
+
+                if (user == null)
+                {
+                    bool swept = rootRows > 0 || notifyLinks > 0 || notifySubs > 0;
+                    if (!swept)
+                        return new DeleteUserResult { Outcome = DeleteUserOutcome.NotFound };
+
+                    FileLog.Write($"[Telegram] account sweep tgId_len={tid.Length} root_rows={rootRows} notify={notifyLinks} subs={notifySubs}");
+                    return new DeleteUserResult
+                    {
+                        Outcome = DeleteUserOutcome.Ok,
+                        SweptOnly = true,
+                        RemovedRootRows = rootRows,
+                        RemovedNotifyLinks = notifyLinks,
+                        RemovedNotifySubs = notifySubs
+                    };
+                }
+
+                // RemoveAll: ручные дубли TelegramId тоже должны уйти целиком.
+                users.RemoveAll(u => string.Equals(u.TelegramId, tid, StringComparison.Ordinal));
+
+                // Чужой accs.ids не должен вернуть удалённые uid при следующем bind.
+                // Ключи чужих строк (protectedUids) не трогаем: это устройства другого аккаунта.
+                foreach (var other in users)
+                {
+                    if (other.Accs?.ids == null)
+                        continue;
+
+                    other.Accs.ids.RemoveAll(id =>
+                    {
+                        string alias = id?.Trim() ?? "";
+                        return alias.Length > 0
+                            && revokedUids.Contains(alias)
+                            && !protectedUids.Contains(alias);
+                    });
+                }
+
+                SaveUsers(users);
+
+                try
+                {
+                    var langs = GetLangs();
+                    if (langs.Remove(tid))
+                        File.WriteAllText(LangsPath, JsonConvert.SerializeObject(langs, Formatting.Indented));
+                }
+                catch (Exception ex)
+                {
+                    FileLog.Write("[Telegram] account delete lang cleanup failed", ex);
+                }
+
+                FileLog.Write($"[Telegram] account deleted tgId_len={tid.Length} root_rows={rootRows} notify={notifyLinks} subs={notifySubs}");
+
+                return new DeleteUserResult
+                {
+                    Outcome = DeleteUserOutcome.Ok,
+                    RemovedRootRows = rootRows,
+                    RemovedNotifyLinks = notifyLinks,
+                    RemovedNotifySubs = notifySubs
+                };
             }
         }
 
@@ -657,6 +795,98 @@ namespace Telegram.Auth
         }
 
         public int CleanupDevices(int maxIdleDays) => CleanupInactiveDevices(null, maxIdleDays);
+
+        public enum AdminReplaceUsersOutcome
+        {
+            Ok,
+            RemovedUserRequiresDelete
+        }
+
+        /// <summary>Сохраняет стор из админского редактора и применяет изменения к accsdb.
+        /// Удаление аккаунта здесь запрещено: для него есть TryDeleteUser, иначе корневые
+        /// строки останутся без владельца.</summary>
+        public AdminReplaceUsersOutcome TryReplaceUsersFromAdmin(List<TelegramUserRecord> users, out string? error)
+        {
+            lock (TelegramStore.IoLock)
+            {
+                error = null;
+                var current = GetUsers();
+                var incoming = new HashSet<string>(
+                    users.Select(u => u.TelegramId?.Trim() ?? "").Where(x => x.Length > 0),
+                    StringComparer.Ordinal);
+
+                var removed = current
+                    .Where(u => !incoming.Contains(u.TelegramId?.Trim() ?? ""))
+                    .Select(u => u.TelegramId)
+                    .ToList();
+
+                if (removed.Count > 0)
+                {
+                    error = "Удаление аккаунта из редактора запрещено: используйте /tg/auth/admin/user/delete.";
+                    return AdminReplaceUsersOutcome.RemovedUserRequiresDelete;
+                }
+
+                var oldById = new Dictionary<string, TelegramUserRecord>(StringComparer.Ordinal);
+                foreach (var existing in current)
+                    oldById.TryAdd(existing.TelegramId, existing);
+
+                SaveUsers(users);
+
+                foreach (var user in users)
+                {
+                    if (!oldById.TryGetValue(user.TelegramId, out var old))
+                    {
+                        if (ShouldSyncAccsdb())
+                            ResyncUserDevicesToAccsdb(user);
+                        continue;
+                    }
+
+                    var oldUids = (old.Devices ?? new List<DeviceRecord>())
+                        .Select(d => d.Uid?.Trim() ?? "")
+                        .Where(uid => uid.Length > 0)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    var newUids = (user.Devices ?? new List<DeviceRecord>())
+                        .Select(d => d.Uid?.Trim() ?? "")
+                        .Where(uid => uid.Length > 0)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    bool disabledChanged = old.Disabled != user.Disabled;
+                    bool pendingChanged = old.RegistrationPending != user.RegistrationPending;
+                    bool expiresChanged = old.ExpiresAt != user.ExpiresAt;
+                    bool roleChanged = !string.Equals(old.Role, user.Role, StringComparison.OrdinalIgnoreCase);
+                    bool accsChanged = !JToken.DeepEquals(
+                        JToken.FromObject(old.Accs ?? new TelegramAccsProfile()),
+                        JToken.FromObject(user.Accs ?? new TelegramAccsProfile()));
+                    bool devicesChanged = !oldUids.SetEquals(newUids)
+                        || !JToken.DeepEquals(
+                            JToken.FromObject(old.Devices ?? new List<DeviceRecord>()),
+                            JToken.FromObject(user.Devices ?? new List<DeviceRecord>()));
+
+                    if (!ShouldSyncAccsdb())
+                        continue;
+
+                    if (!disabledChanged && !pendingChanged && !expiresChanged && !roleChanged && !accsChanged && !devicesChanged)
+                        continue;
+
+                    foreach (var uid in oldUids.Except(newUids, StringComparer.OrdinalIgnoreCase))
+                        AccsdbSync.RemoveUid(uid, ActiveUids(user));
+
+                    if (IsActive(user))
+                    {
+                        ResyncUserDevicesToAccsdb(user);
+                    }
+                    else
+                    {
+                        // Disabled, pending или истёкший срок: активных строк быть не должно.
+                        foreach (var uid in newUids)
+                            AccsdbSync.RemoveUid(uid);
+                    }
+                }
+
+                return AdminReplaceUsersOutcome.Ok;
+            }
+        }
 
         public enum AdminPatchUserOutcome
         {

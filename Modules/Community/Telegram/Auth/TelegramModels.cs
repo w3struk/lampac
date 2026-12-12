@@ -137,6 +137,11 @@ namespace Telegram.Auth
         public bool Disabled { get; set; } = true;
     }
 
+    public class AdminDeleteUserRequest
+    {
+        public string TelegramId { get; set; } = "";
+    }
+
     public class AdminPendingDecisionRequest
     {
         public string TelegramId { get; set; } = "";

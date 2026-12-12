@@ -1167,7 +1167,8 @@
       margin-top: 0;
     }
 
-    #usersEditorJson {
+    #usersEditorJson,
+    #tgEditorJson {
       display: flex;
       flex-direction: column;
       flex: 1;
@@ -1175,7 +1176,8 @@
       gap: var(--sp-2);
     }
 
-    #usersEditorJson textarea.code {
+    #usersEditorJson textarea.code,
+    #tgEditorJson textarea.code {
       flex: 1;
       min-height: 200px;
     }
@@ -1189,7 +1191,9 @@
     }
 
     #usersEditorForm[hidden],
-    #usersEditorJson[hidden] {
+    #usersEditorJson[hidden],
+    #tgEditorForm[hidden],
+    #tgEditorJson[hidden] {
       display: none !important;
     }
 
@@ -1894,6 +1898,14 @@
             </svg>
             users.json
           </button>
+          <button type="button" class="tab" data-panel="telegram" role="tab">
+            <svg style="width:12px;height:12px;margin-right:4px;vertical-align:-1px" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M22 3 2 10l7 3 3 7 3-4" />
+              <path d="m9 13 11-9" />
+            </svg>
+            Telegram
+          </button>
         </div>
 
         <div class="topbar-spacer"></div>
@@ -1934,6 +1946,7 @@
         <button type="button" class="tab" data-panel="init">init.conf</button>
         <button type="button" class="tab" data-panel="current">current</button>
         <button type="button" class="tab" data-panel="users">users</button>
+        <button type="button" class="tab" data-panel="telegram">telegram</button>
       </div>
     </div>
 
@@ -2178,6 +2191,69 @@
             </div>
           </div>
         </div>
+
+        <!-- PANEL: database/telegram/users.json (Telegram store) -->
+        <div class="panel" id="panel-telegram" data-panel="telegram">
+          <div class="editor-wrap">
+            <div class="editor-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" id="formatTgBtn">
+                <svg style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round">
+                  <polyline points="16 18 22 12 16 6" />
+                  <polyline points="8 6 2 12 8 18" />
+                </svg>
+                Форматировать
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="copyTgBtn">
+                <svg style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                Копировать
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="saveTgBtn">
+                <svg style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                  <polyline points="17 21 17 13 7 13 7 21" />
+                  <polyline points="7 3 7 8 15 8" />
+                </svg>
+                Сохранить Telegram users
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="reloadTgBtn">Обновить</button>
+              <span class="hint-text" style="font-size:var(--text-xs);color:var(--text-faint);margin-left:auto">
+                <span class="kbd">Ctrl+S</span> на этой вкладке сохраняет Telegram users
+              </span>
+            </div>
+            <div class="users-editor-subrow">
+              <span style="font-size:var(--text-xs);font-weight:600;color:var(--text-muted)">Режим</span>
+              <div class="tabs users-inner-tabs" role="tablist" aria-label="Редактор Telegram users">
+                <button type="button" class="tab active" data-tg-view="form" role="tab">Форма</button>
+                <button type="button" class="tab" data-tg-view="json" role="tab">JSON</button>
+              </div>
+            </div>
+            <div id="tgEditorForm" class="users-editor-form-panel">
+              <div class="users-form-toolbar">
+                <button type="button" class="btn btn-primary btn-sm" id="tgAddBtn">+ Аккаунт</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="tgFormFromJsonBtn">Обновить из JSON</button>
+              </div>
+              <div class="users-split">
+                <aside class="users-list-aside" aria-label="Список Telegram-аккаунтов">
+                  <div class="users-list-h">Telegram-аккаунты</div>
+                  <div id="tgListMount" class="users-list-mount" aria-live="polite"></div>
+                </aside>
+                <div class="users-detail-aside">
+                  <p id="tgDetailEmpty" class="users-detail-empty" hidden>Выберите аккаунт в списке слева.</p>
+                  <div id="tgDetailMount" class="users-detail-mount"></div>
+                </div>
+              </div>
+            </div>
+            <div id="tgEditorJson" hidden>
+              <textarea class="code" id="tgUsersRaw" spellcheck="false" autocomplete="off"></textarea>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </div>
@@ -2201,6 +2277,10 @@
       let usersEditorView = 'form';
       let usersFormData = [];
       let usersSelectedIndex = -1;
+
+      let tgEditorView = 'form';
+      let tgFormData = [];
+      let tgSelectedIndex = -1;
 
       let groupsMeta = [];
       let catalogGroupsMeta = [];
@@ -2287,6 +2367,8 @@
         const prevId = prevPanel ? prevPanel.dataset.panel : null;
         if (prevId === 'users' && id !== 'users' && usersEditorView === 'form')
           usersSerializeFormToTextarea();
+        if (prevId === 'telegram' && id !== 'telegram' && tgEditorView === 'form')
+          tgSerializeFormToTextarea();
 
         $$('.topbar .tabs .tab[data-panel], #mobileTabs .tab[data-panel]').forEach(t =>
           t.classList.toggle('active', t.dataset.panel === id));
@@ -2300,7 +2382,7 @@
           } else if (id === 'sections') {
             sj.hidden = false;
             ss.hidden = true;
-          } else if (id === 'users') {
+          } else if (id === 'users' || id === 'telegram') {
             sj.hidden = true;
             ss.hidden = true;
           } else {
@@ -2447,6 +2529,7 @@
           '<div class="user-card">' +
           '  <div class="user-card-head">' +
           '    <span class="user-card-title">Параметры записи</span>' +
+          '    <button type="button" class="btn btn-danger btn-sm uf-delete-account" hidden title="Удалить Telegram-аккаунт целиком: стор, устройства, уведомления и все строки users.json">🗑 Telegram-аккаунт</button>' +
           '    <button type="button" class="btn btn-danger btn-sm uf-remove" title="Удалить пользователя из списка">Удалить</button>' +
           '  </div>' +
           '  <div class="simple-row"><label>id <span style="color:var(--err)">*</span></label><div><input type="text" class="uf-id" autocomplete="off" spellcheck="false" placeholder="основной UID или логин" /></div></div>' +
@@ -2462,8 +2545,26 @@
         );
       }
 
+      function usersTelegramOwner(u) {
+        if (!u || typeof u !== 'object') return '';
+        const params = u.params && typeof u.params === 'object' && !Array.isArray(u.params) ? u.params : {};
+        const direct = params.telegram_id != null
+          ? String(params.telegram_id).trim()
+          : params.telegramId != null ? String(params.telegramId).trim() : '';
+        if (/^\d+$/.test(direct)) return direct;
+        const m = String(u.comment || '').match(/telegram:(\d+)/i);
+        return m ? m[1] : '';
+      }
+
       function usersFillCard(card, u) {
         card.querySelector('.uf-id').value = u.id || '';
+        const tgOwner = usersTelegramOwner(u);
+        const tgBtn = card.querySelector('.uf-delete-account');
+        if (tgBtn) {
+          tgBtn.hidden = !tgOwner;
+          if (tgOwner) tgBtn.dataset.tgid = tgOwner;
+          else tgBtn.removeAttribute('data-tgid');
+        }
         card.querySelector('.uf-ids').value = (u.ids || []).join('\n');
         card.querySelector('.uf-expires').value = u.expires || '';
         card.querySelector('.uf-group').value = String(u.group != null ? u.group : 0);
@@ -2533,6 +2634,14 @@
             usersSelectedIndex = usersFormData.length ? usersFormData.length - 1 : -1;
           usersRenderListAndDetail();
         });
+
+        const tgBtn = card.querySelector('.uf-delete-account');
+        if (tgBtn) {
+          tgBtn.addEventListener('click', () => {
+            const tgid = tgBtn.dataset.tgid;
+            if (tgid) deleteTelegramUser(tgid);
+          });
+        }
       }
 
       function usersRenderListAndDetail() {
@@ -2672,6 +2781,409 @@
         $$('#panel-users .users-inner-tabs .tab').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.usersView === usersEditorView);
         });
+      }
+
+      /* ── Telegram store (database/telegram/users.json) ── */
+      function tgEmptyUser() {
+        return {
+          TelegramId: '',
+          TgUsername: '',
+          Role: 'user',
+          Lang: 'ru',
+          ApprovedBy: '',
+          CreatedAt: new Date().toISOString(),
+          ExpiresAt: null,
+          Disabled: false,
+          RegistrationPending: false,
+          Devices: [],
+          accs: null
+        };
+      }
+
+      function tgNormalize(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+          return tgEmptyUser();
+
+        const devices = Array.isArray(raw.Devices) ? raw.Devices
+          : Array.isArray(raw.devices) ? raw.devices : [];
+        const rawAccs = raw.accs != null ? raw.accs : raw.Accs;
+        let accs = null;
+        if (rawAccs && typeof rawAccs === 'object' && !Array.isArray(rawAccs))
+          accs = JSON.parse(JSON.stringify(rawAccs));
+
+        return {
+          TelegramId: raw.TelegramId != null ? String(raw.TelegramId)
+            : raw.telegramId != null ? String(raw.telegramId) : '',
+          TgUsername: raw.TgUsername != null ? String(raw.TgUsername)
+            : raw.tgUsername != null ? String(raw.tgUsername) : '',
+          Role: String(raw.Role || raw.role || 'user'),
+          Lang: String(raw.Lang || raw.lang || 'ru'),
+          ApprovedBy: raw.ApprovedBy != null ? String(raw.ApprovedBy)
+            : raw.approvedBy != null ? String(raw.approvedBy) : '',
+          CreatedAt: raw.CreatedAt != null ? String(raw.CreatedAt)
+            : raw.createdAt != null ? String(raw.createdAt) : null,
+          ExpiresAt: raw.ExpiresAt != null ? String(raw.ExpiresAt)
+            : raw.expiresAt != null ? String(raw.expiresAt) : null,
+          Disabled: !!(raw.Disabled ?? raw.disabled),
+          RegistrationPending: !!(raw.RegistrationPending ?? raw.registrationPending),
+          Devices: JSON.parse(JSON.stringify(devices)),
+          accs
+        };
+      }
+
+      function tgParseArrayFromTextarea() {
+        const ta = $('#tgUsersRaw');
+        if (!ta) return [];
+        const raw = ta.value.trim();
+        let parsed;
+        try {
+          parsed = JSON.parse(raw === '' ? '[]' : raw);
+        } catch (e) {
+          throw new Error('JSON: ' + e.message);
+        }
+        if (!Array.isArray(parsed))
+          throw new Error('Корень должен быть JSON-массивом');
+        return parsed.map(tgNormalize);
+      }
+
+      function tgCardTemplate() {
+        return (
+          '<div class="user-card">' +
+          '  <div class="user-card-head">' +
+          '    <span class="user-card-title">Telegram-аккаунт</span>' +
+          '    <button type="button" class="btn btn-danger btn-sm tf-delete-account">🗑 Удалить аккаунт</button>' +
+          '  </div>' +
+          '  <div class="simple-row"><label>TelegramId <span style="color:var(--err)">*</span></label><div><input type="text" class="tf-telegramid" autocomplete="off" spellcheck="false" placeholder="числовой Telegram ID" /></div></div>' +
+          '  <div class="simple-row"><label>TgUsername</label><div><input type="text" class="tf-username" autocomplete="off" spellcheck="false" /></div></div>' +
+          '  <div class="simple-row"><label>Role</label><div><select class="tf-role"><option value="user">user</option><option value="admin">admin</option></select></div></div>' +
+          '  <div class="simple-row"><label>Lang</label><div><input type="text" class="tf-lang" autocomplete="off" spellcheck="false" placeholder="ru" /></div></div>' +
+          '  <div class="simple-row"><label>ApprovedBy</label><div><input type="text" class="tf-approvedby" autocomplete="off" spellcheck="false" /></div></div>' +
+          '  <div class="simple-row"><label>CreatedAt</label><div><input type="text" class="tf-createdat" autocomplete="off" spellcheck="false" placeholder="ISO 8601" /></div></div>' +
+          '  <div class="simple-row"><label>ExpiresAt</label><div><input type="text" class="tf-expiresat" autocomplete="off" spellcheck="false" placeholder="ISO 8601 или пусто" /></div></div>' +
+          '  <div class="simple-row"><label>Disabled</label><div class="simple-check"><input type="checkbox" class="tf-disabled" /> <span style="font-size:var(--text-xs);color:var(--text-muted)">доступ отключён</span></div></div>' +
+          '  <div class="simple-row"><label>RegistrationPending</label><div class="simple-check"><input type="checkbox" class="tf-pending" /> <span style="font-size:var(--text-xs);color:var(--text-muted)">ожидает подтверждения</span></div></div>' +
+          '  <div class="simple-row" style="display:block"><label style="display:block;margin-bottom:var(--sp-2)">Devices (JSON-массив)</label><textarea class="tf-devices simple-json" spellcheck="false" placeholder="[]"></textarea></div>' +
+          '  <div class="simple-row" style="display:block"><label style="display:block;margin-bottom:var(--sp-2)">accs (JSON-объект)</label><textarea class="tf-accs simple-json" spellcheck="false" placeholder="{ }"></textarea></div>' +
+          '</div>'
+        );
+      }
+
+      function tgFillCard(card, u) {
+        card.querySelector('.tf-telegramid').value = u.TelegramId || '';
+        card.querySelector('.tf-username').value = u.TgUsername || '';
+        card.querySelector('.tf-role').value = u.Role === 'admin' ? 'admin' : 'user';
+        card.querySelector('.tf-lang').value = u.Lang || '';
+        card.querySelector('.tf-approvedby').value = u.ApprovedBy || '';
+        card.querySelector('.tf-createdat').value = u.CreatedAt || '';
+        card.querySelector('.tf-expiresat').value = u.ExpiresAt || '';
+        card.querySelector('.tf-disabled').checked = !!u.Disabled;
+        card.querySelector('.tf-pending').checked = !!u.RegistrationPending;
+        card.querySelector('.tf-devices').value = JSON.stringify(u.Devices || [], null, 2);
+        card.querySelector('.tf-accs').value = u.accs ? JSON.stringify(u.accs, null, 2) : '{}';
+      }
+
+      function tgReadCard(card) {
+        const tid = (card.querySelector('.tf-telegramid')?.value || '').trim();
+        const username = (card.querySelector('.tf-username')?.value || '').trim();
+        const role = (card.querySelector('.tf-role')?.value || 'user') === 'admin' ? 'admin' : 'user';
+        const lang = (card.querySelector('.tf-lang')?.value || '').trim() || 'ru';
+        const approvedBy = (card.querySelector('.tf-approvedby')?.value || '').trim();
+        const createdAt = (card.querySelector('.tf-createdat')?.value || '').trim() || null;
+        const expiresAt = (card.querySelector('.tf-expiresat')?.value || '').trim() || null;
+
+        let devices = [];
+        const dr = (card.querySelector('.tf-devices')?.value || '').trim();
+        if (dr && dr !== '[]') {
+          try { devices = JSON.parse(dr); } catch (e) { throw new Error('Devices: ' + e.message); }
+          if (!Array.isArray(devices)) throw new Error('Devices должен быть JSON-массивом');
+        }
+
+        let accs = null;
+        const ar = (card.querySelector('.tf-accs')?.value || '').trim();
+        if (ar && ar !== '{}') {
+          try { accs = JSON.parse(ar); } catch (e) { throw new Error('accs: ' + e.message); }
+          if (!accs || typeof accs !== 'object' || Array.isArray(accs))
+            throw new Error('accs должен быть JSON-объектом');
+        }
+
+        return tgNormalize({
+          TelegramId: tid,
+          TgUsername: username,
+          Role: role,
+          Lang: lang,
+          ApprovedBy: approvedBy,
+          CreatedAt: createdAt,
+          ExpiresAt: expiresAt,
+          Disabled: !!card.querySelector('.tf-disabled')?.checked,
+          RegistrationPending: !!card.querySelector('.tf-pending')?.checked,
+          Devices: devices,
+          accs
+        });
+      }
+
+      function tgDetailToData() {
+        const det = $('#tgDetailMount');
+        if (!det) return;
+        const card = det.querySelector('.user-card');
+        if (!card || tgSelectedIndex < 0 || tgSelectedIndex >= tgFormData.length) return;
+        tgFormData[tgSelectedIndex] = tgReadCard(card);
+      }
+
+      function tgListSubtitle(u) {
+        const parts = [u.Role || 'user'];
+        if (u.RegistrationPending) parts.push('pending');
+        else if (u.Disabled) parts.push('disabled');
+        else parts.push('active');
+        parts.push('devices ' + (u.Devices ? u.Devices.length : 0));
+        const ex = (u.ExpiresAt || '').toString().trim();
+        if (ex) parts.push(ex.length > 20 ? ex.slice(0, 20) + '…' : ex);
+        return parts.join(' · ');
+      }
+
+      function tgRenderListAndDetail() {
+        const listMount = $('#tgListMount');
+        const detMount = $('#tgDetailMount');
+        const emptyEl = $('#tgDetailEmpty');
+        if (!listMount || !detMount) return;
+
+        listMount.innerHTML = '';
+        detMount.innerHTML = '';
+
+        if (!tgFormData.length) {
+          listMount.innerHTML = '<p class="users-list-empty">Нет аккаунтов. «+ Аккаунт» или «Обновить из JSON».</p>';
+          tgSelectedIndex = -1;
+          if (emptyEl) {
+            emptyEl.hidden = false;
+            emptyEl.textContent = 'Список пуст. Добавьте аккаунт или загрузите JSON.';
+          }
+          return;
+        }
+
+        if (tgSelectedIndex < 0 || tgSelectedIndex >= tgFormData.length)
+          tgSelectedIndex = 0;
+
+        tgFormData.forEach((raw, i) => {
+          const u = tgNormalize(raw);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'users-list-item' + (i === tgSelectedIndex ? ' active' : '');
+          b.dataset.tgIndex = String(i);
+
+          const idSpan = document.createElement('span');
+          idSpan.className = 'users-list-id';
+          const idStr = (u.TelegramId || '').trim();
+          if (idStr) idSpan.textContent = idStr;
+          else {
+            idSpan.classList.add('users-list-id-muted');
+            idSpan.textContent = '(без TelegramId)';
+          }
+
+          const meta = document.createElement('span');
+          meta.className = 'users-list-meta';
+          meta.textContent = tgListSubtitle(u);
+
+          b.appendChild(idSpan);
+          b.appendChild(meta);
+          b.addEventListener('click', () => {
+            try {
+              tgDetailToData();
+            } catch (err) {
+              showToast(err.message || String(err), 'err');
+              return;
+            }
+            tgSelectedIndex = i;
+            tgRenderListAndDetail();
+          });
+          listMount.appendChild(b);
+        });
+
+        if (emptyEl) emptyEl.hidden = true;
+
+        const wrap = document.createElement('div');
+        wrap.innerHTML = tgCardTemplate();
+        const card = wrap.firstElementChild;
+        tgFillCard(card, tgFormData[tgSelectedIndex]);
+
+        const delBtn = card.querySelector('.tf-delete-account');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            const id = (card.querySelector('.tf-telegramid')?.value || '').trim();
+            if (id) deleteTelegramUser(id);
+            else showToast('Сначала укажите TelegramId', 'err');
+          });
+        }
+
+        detMount.appendChild(card);
+      }
+
+      function tgSerializeFormToTextarea() {
+        if (tgEditorView !== 'form') return true;
+        try {
+          tgDetailToData();
+          const out = [];
+          const skipped = [];
+          const seen = new Set();
+
+          tgFormData.forEach((raw, i) => {
+            const u = tgNormalize(raw);
+            const id = (u.TelegramId || '').trim();
+            if (!id) {
+              skipped.push(i + 1);
+              return;
+            }
+            if (seen.has(id))
+              throw new Error('Дублируется TelegramId: ' + id);
+            seen.add(id);
+
+            const obj = {
+              TelegramId: id,
+              TgUsername: u.TgUsername || '',
+              Role: u.Role === 'admin' ? 'admin' : 'user',
+              Lang: u.Lang || 'ru',
+              ApprovedBy: u.ApprovedBy || null,
+              CreatedAt: u.CreatedAt || null,
+              ExpiresAt: u.ExpiresAt || null,
+              Disabled: !!u.Disabled,
+              RegistrationPending: !!u.RegistrationPending,
+              Devices: u.Devices || []
+            };
+            if (u.accs && Object.keys(u.accs).length)
+              obj.accs = JSON.parse(JSON.stringify(u.accs));
+            out.push(obj);
+          });
+
+          if (skipped.length)
+            showToast('Записи без TelegramId не попадают в JSON: строки ' + skipped.join(', '), 'warn');
+
+          $('#tgUsersRaw').value = JSON.stringify(out, null, 2);
+          tgFormData = out.map(tgNormalize);
+          if (tgSelectedIndex >= tgFormData.length)
+            tgSelectedIndex = tgFormData.length ? tgFormData.length - 1 : -1;
+          if (tgEditorView === 'form') tgRenderListAndDetail();
+          return true;
+        } catch (e) {
+          showToast(e.message || String(e), 'err');
+          return false;
+        }
+      }
+
+      function tgRefreshFormFromTextarea() {
+        try {
+          tgFormData = tgParseArrayFromTextarea();
+          if (tgSelectedIndex >= tgFormData.length)
+            tgSelectedIndex = tgFormData.length ? tgFormData.length - 1 : -1;
+          if (tgSelectedIndex < 0 && tgFormData.length)
+            tgSelectedIndex = 0;
+          tgRenderListAndDetail();
+        } catch (e) {
+          showToast(e.message || String(e), 'err');
+          tgFormData = [];
+          tgSelectedIndex = -1;
+          tgRenderListAndDetail();
+
+          // Битый файл нельзя затирать пустой формой: оставляем JSON как есть.
+          if (tgEditorView === 'form') {
+            tgEditorView = 'json';
+            $('#tgEditorForm').hidden = true;
+            $('#tgEditorJson').hidden = false;
+            $$('#panel-telegram .users-inner-tabs .tab').forEach(btn =>
+              btn.classList.toggle('active', btn.dataset.tgView === 'json'));
+          }
+        }
+      }
+
+      function tgSwitchSubView(view) {
+        if (view === 'json') {
+          if (!tgSerializeFormToTextarea()) return;
+          tgEditorView = 'json';
+          $('#tgEditorForm').hidden = true;
+          $('#tgEditorJson').hidden = false;
+        } else {
+          tgEditorView = 'form';
+          $('#tgEditorForm').hidden = false;
+          $('#tgEditorJson').hidden = true;
+          tgRefreshFormFromTextarea();
+        }
+        $$('#panel-telegram .users-inner-tabs .tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tgView === tgEditorView);
+        });
+      }
+
+      async function loadTelegramUsers() {
+        const res = await api('/tg/auth/admin/store/users');
+        if (!res.ok) {
+          if (res.status === 404)
+            throw new Error('Telegram-модуль выключен: API стора недоступен');
+          throw new Error('telegram store ' + res.status);
+        }
+        const txt = await res.text();
+        const ta = $('#tgUsersRaw');
+        if (ta) ta.value = txt;
+        if (tgEditorView === 'form')
+          tgRefreshFormFromTextarea();
+      }
+
+      async function saveTelegramUsers() {
+        if (tgEditorView === 'form' && !tgSerializeFormToTextarea())
+          return;
+        const raw = $('#tgUsersRaw').value.trim();
+        let parsed;
+        try {
+          parsed = JSON.parse(raw === '' ? '[]' : raw);
+        } catch (e) {
+          showToast('JSON ошибка: ' + e.message, 'err');
+          return;
+        }
+        if (!Array.isArray(parsed)) {
+          showToast('Корень должен быть JSON-массивом', 'err');
+          return;
+        }
+        const ok = await showConfirm('Сохранить Telegram users?', 'Файл database/telegram/users.json будет перезаписан. Удаление аккаунта — отдельной кнопкой: оно чистит и корневой users.json.');
+        if (!ok) return;
+
+        const res = await api('/tg/auth/admin/store/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(parsed)
+        });
+        if (!res.ok) {
+          let err = 'Ошибка ' + res.status;
+          try { const j = await res.json(); if (j.error) err = j.error + (j.detail ? ': ' + j.detail : ''); } catch (e) { }
+          showToast(err, 'err');
+          return;
+        }
+        showToast('Telegram users сохранён', 'ok');
+        await loadTelegramUsers();
+      }
+
+      async function deleteTelegramUser(tgid) {
+        const id = String(tgid || '').trim();
+        if (!/^\d+$/.test(id)) {
+          showToast('Некорректный TelegramId', 'err');
+          return;
+        }
+        const ok = await showConfirm('Удалить Telegram-аккаунт ' + id + '?',
+          'Будут удалены запись database/telegram/users.json, все устройства, привязки уведомлений и все связанные строки users.json. Действие необратимо.');
+        if (!ok) return;
+
+        const res = await api('/tg/auth/admin/user/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telegramId: id })
+        });
+        if (!res.ok) {
+          let err = 'Ошибка ' + res.status;
+          try { const j = await res.json(); if (j.error) err = j.error + (j.detail ? ': ' + j.detail : ''); } catch (e) { }
+          showToast(err, 'err');
+          return;
+        }
+
+        let j = {};
+        try { j = await res.json(); } catch (e) { }
+        showToast('Аккаунт ' + id + ' удалён (строк users.json: ' + (j.removedRootRows != null ? j.removedRootRows : '—') + ')', 'ok');
+
+        try { await loadTelegramUsers(); } catch (e) { showToast(e.message || String(e), 'err'); }
+        try { await loadUsersJson(); } catch (e) { showToast(e.message || String(e), 'err'); }
       }
 
       /* ── Helpers ── */
@@ -3370,6 +3882,8 @@
       async function saveActiveConfig() {
         if (activePanelId() === 'users')
           return saveUsersJson();
+        if (activePanelId() === 'telegram')
+          return saveTelegramUsers();
         return saveFullInit();
       }
 
@@ -3394,6 +3908,12 @@
           renderCatalogNav();
           await loadConfigs();
           await loadUsersJson();
+          try {
+            await loadTelegramUsers();
+          } catch (e) {
+            const ta = $('#tgUsersRaw');
+            if (ta && !ta.value.trim()) ta.value = '[]';
+          }
           renderSections();
           renderSimpleSections();
         } catch (e) {
@@ -3431,6 +3951,56 @@
       });
 
       $('#saveUsersBtn').addEventListener('click', saveUsersJson);
+
+      $('#formatTgBtn').addEventListener('click', () => {
+        try {
+          if (tgEditorView === 'form') tgSerializeFormToTextarea();
+          const t = $('#tgUsersRaw').value.trim();
+          $('#tgUsersRaw').value = JSON.stringify(JSON.parse(t === '' ? '[]' : t), null, 2);
+          if (tgEditorView === 'form') tgRefreshFormFromTextarea();
+          showToast('JSON отформатирован', 'ok');
+        } catch (e) {
+          showToast('Формат: ' + e.message, 'err');
+        }
+      });
+
+      $('#copyTgBtn').addEventListener('click', () => {
+        if (tgEditorView === 'form' && !tgSerializeFormToTextarea()) return;
+        copyToClipboard($('#tgUsersRaw').value, 'Telegram users');
+      });
+
+      $('#saveTgBtn').addEventListener('click', saveTelegramUsers);
+      $('#reloadTgBtn').addEventListener('click', async () => {
+        try {
+          await loadTelegramUsers();
+          showToast('Telegram users загружен', 'ok');
+        } catch (e) {
+          showToast(e.message || String(e), 'err');
+        }
+      });
+
+      $$('#panel-telegram .users-inner-tabs .tab').forEach(btn => {
+        btn.addEventListener('click', () => tgSwitchSubView(btn.dataset.tgView));
+      });
+
+      $('#tgAddBtn').addEventListener('click', () => {
+        if (tgEditorView !== 'form')
+          tgSwitchSubView('form');
+        try {
+          if (tgFormData.length) tgDetailToData();
+        } catch (e) {
+          showToast(e.message || String(e), 'err');
+          return;
+        }
+        tgFormData.push(tgEmptyUser());
+        tgSelectedIndex = tgFormData.length - 1;
+        tgRenderListAndDetail();
+      });
+
+      $('#tgFormFromJsonBtn').addEventListener('click', () => {
+        tgRefreshFormFromTextarea();
+        showToast('Форма обновлена из JSON', 'ok');
+      });
 
       $$('#panel-users .users-inner-tabs .tab').forEach(btn => {
         btn.addEventListener('click', () => usersSwitchSubView(btn.dataset.usersView));
@@ -3525,6 +4095,12 @@
           renderCatalogNav();
           await loadConfigs();
           await loadUsersJson();
+          try {
+            await loadTelegramUsers();
+          } catch (e) {
+            const ta = $('#tgUsersRaw');
+            if (ta && !ta.value.trim()) ta.value = '[]';
+          }
           renderSections();
           renderSimpleSections();
         } catch (e) {

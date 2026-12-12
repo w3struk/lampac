@@ -145,6 +145,17 @@ namespace Telegram.Auth
             }
         }
 
+        /// <summary>Сырой снимок стора для админского редактора. Читаем под тем же
+        /// локом, что и запись, иначе редактор может поймать недописанный файл.</summary>
+        public string ReadUsersJson()
+        {
+            lock (IoLock)
+            {
+                EnsureStorage();
+                return File.ReadAllText(UsersPath);
+            }
+        }
+
         public Dictionary<string, string> GetLangs()
         {
             lock (IoLock)
@@ -214,6 +225,8 @@ namespace Telegram.Auth
         bool ShouldSyncAccsdb() =>
             _conf.enable == true &&
             CoreInit.conf != null && CoreInit.conf.accsdb.enable;
+
+        public bool AccsdbSyncEnabled => ShouldSyncAccsdb();
 
         void RemoveUidFromAccsdbIfSync(string deviceUid, IEnumerable<string>? remainingActive = null)
         {
